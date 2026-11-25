@@ -252,6 +252,8 @@ const FontDetail: React.FC = () => {
                       <img 
                         src={imgUrl} 
                         alt={`Thumbnail ${i + 1}`} 
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover object-top" 
                       />
                     </button>

@@ -169,6 +169,8 @@ const Navbar = ({ onStateChange }: NavbarProps) => {
             <img 
               src="/LogoBombastype.png" 
               alt="Bombastype" 
+              loading="eager"
+              decoding="async"
               className="h-10 md:h-14 lg:h-16 w-auto object-contain" 
             />
             <div className="h-px w-12 bg-vintage-ink"></div>
@@ -379,6 +381,8 @@ const Navbar = ({ onStateChange }: NavbarProps) => {
                                           <div key={i} className="flex-1 bg-white/20 border border-vintage-ink/10 p-1.5 overflow-hidden group-hover/item:border-vintage-accent/20 transition-colors">
                                             <img 
                                               src={resolvePreviewUrl(img) || ''} 
+                                              loading="lazy"
+                                              decoding="async"
                                               className="w-full h-full object-contain grayscale group-hover/item:grayscale-0 transition-all duration-700 opacity-70 group-hover/item:opacity-100 scale-105 group-hover/item:scale-100" 
                                               alt="preview" 
                                             />
