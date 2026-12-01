@@ -749,6 +749,7 @@ const DEFAULT_EMAIL_TEMPLATE = {
   canvas_url: "https://canvas.bombastype.com",
   canvas_heading: "Font Canvas VIP Access Unlocked!",
   canvas_text: "As our verified commercial font licensee, you receive complimentary VIP access to Font Canvas — our web-based typography creator app:",
+  footer_text: "Questions or special inquiries? Reply directly to this letter.<br>© BombasType Studio. All rights reserved."
 };
 
 const DEFAULT_COUPON_EMAIL_TEMPLATE = {
@@ -5194,40 +5195,75 @@ ${fontUrls}
           }
         }
 
-        // 1b. FALLBACK: VERIFIKASI VIA EMAIL + ORDER ID (Untuk pembeli lama/guest)
+        // 1b. FALLBACK: VERIFIKASI VIA EMAIL + ORDER ID (Khusus Quick-Access link dari Email GAS)
         if (!isAuthorized && email && transactionId && serviceRoleKey) {
           const checkRes = await fetch(
-            `${supabaseUrl}/rest/v1/font_history?transaction_id=eq.${encodeURIComponent(transactionId)}&select=id,user_id,created_at,metadata`,
+            `${supabaseUrl}/rest/v1/font_history?transaction_id=eq.${encodeURIComponent(transactionId)}&select=id,user_id,download_date,metadata`,
             { headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` } }
           );
-          const historyRows = await checkRes.json();
-          
-          if (historyRows && historyRows.length > 0 && historyRows[0].user_id) {
+          const historyRows = checkRes.ok ? await checkRes.json() : [];
+          if (!checkRes.ok) {
+            console.error("[download-zip] font_history lookup failed:", checkRes.status);
+          }
+
+          if (Array.isArray(historyRows) && historyRows.length > 0 && historyRows[0].user_id) {
             const hRow = historyRows[0];
-            
+            const wantsHtml = (request.headers.get('Accept') || '').includes('text/html') || !authHeader;
+
             // Proteksi 1: Batas 7 hari untuk direct email link
-            const createdDate = hRow.created_at ? new Date(hRow.created_at) : null;
-            const isExpired = createdDate && (Date.now() - createdDate.getTime() > 7 * 24 * 60 * 60 * 1000);
-            if (isExpired) {
-              return new Response(
-                JSON.stringify({ 
-                  error: "LINK_EXPIRED", 
-                  message: "Direct download links expire after 7 days. Please sign in to your User Vault at https://bombastype.com/user/auth for lifetime access." 
-                }),
-                { status: 410, headers: { 'Content-Type': 'application/json' } }
-              );
-            }
+            const rawDate = hRow.download_date || hRow.created_at;
+            const purchaseTime = rawDate ? new Date(rawDate).getTime() : NaN;
+            const isExpired = !isNaN(purchaseTime) && (Date.now() - purchaseTime > 7 * 24 * 60 * 60 * 1000);
 
             // Proteksi 2: Batas 7 kali unduhan untuk direct email link
             const currentMeta = (hRow.metadata && typeof hRow.metadata === 'object') ? hRow.metadata : {};
-            const downloadCount = currentMeta.download_count || 0;
-            if (downloadCount >= 7) {
+            const downloadCount = typeof currentMeta.email_download_count === 'number'
+              ? currentMeta.email_download_count
+              : (typeof currentMeta.download_count === 'number' ? currentMeta.download_count : 0);
+            const isLimitReached = downloadCount >= 7;
+
+            if (isExpired || isLimitReached) {
+              const reasonText = isExpired
+                ? "has expired (7-day validity window exceeded)"
+                : "has reached the maximum download limit (7/7 downloads used)";
+
+              if (wantsHtml) {
+                return new Response(
+                  `<!DOCTYPE html>
+                  <html>
+                  <head>
+                    <meta charset="utf-8">
+                    <title>Download Link Expired — BombasType</title>
+                    <meta name="viewport" content="width=device-width, initial-scale=1">
+                    <style>
+                      body { font-family: Georgia, serif; background: #fffdf5; color: #2c241a; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 24px; box-sizing: border-box; }
+                      .card { background: #fdf6e3; border: 1px solid #2c241a; padding: 36px 28px; max-width: 480px; width: 100%; text-align: center; }
+                      .badge { display: inline-block; background: #8b6b4a; color: #fffdf5; font-family: monospace; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; padding: 4px 10px; margin-bottom: 16px; }
+                      h1 { font-size: 22px; text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 12px 0; }
+                      p { font-size: 14px; line-height: 1.6; color: #4a3c2c; margin: 0 0 24px 0; }
+                      .btn { display: inline-block; background: #2c241a; color: #fdf6e3; padding: 14px 28px; text-decoration: none; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; }
+                      .note { margin-top: 20px; font-size: 11px; font-family: monospace; color: #6b5c4d; }
+                    </style>
+                  </head>
+                  <body>
+                    <div class="card">
+                      <span class="badge">Security Protection</span>
+                      <h1>Direct Download Link Expired</h1>
+                      <p>This quick-access email link ${reasonText} to protect your commercial license.<br><br>You can sign in to your <strong>User Vault</strong> anytime to download all your purchased fonts permanently without limits.</p>
+                      <a href="https://bombastype.com/user/auth?email=${encodeURIComponent(email)}&key=${encodeURIComponent(transactionId)}" class="btn">Open User Vault</a>
+                      <div class="note">Order ID: <strong>${transactionId}</strong></div>
+                    </div>
+                  </body>
+                  </html>`,
+                  { status: 410, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+                );
+              }
               return new Response(
-                JSON.stringify({ 
-                  error: "DOWNLOAD_LIMIT_REACHED", 
-                  message: "Direct download limit reached (7/7). Please sign in to your User Vault at https://bombastype.com/user/auth for permanent access." 
+                JSON.stringify({
+                  error: isExpired ? "LINK_EXPIRED" : "DOWNLOAD_LIMIT_REACHED",
+                  message: `This direct download link ${reasonText}. Please sign in to your User Vault at https://bombastype.com/user/auth for permanent access.`
                 }),
-                { status: 403, headers: { 'Content-Type': 'application/json' } }
+                { status: isExpired ? 410 : 403, headers: { 'Content-Type': 'application/json' } }
               );
             }
 
@@ -5236,9 +5272,9 @@ ${fontUrls}
               `${supabaseUrl}/rest/v1/fontbuyer?id=eq.${targetUserId}&select=email,full_name,address`,
               { headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` } }
             );
-            const buyerRows = await buyerRes.json();
-            const record = buyerRows?.[0];
-            
+            const buyerRows = buyerRes.ok ? await buyerRes.json() : [];
+            const record = Array.isArray(buyerRows) ? buyerRows[0] : null;
+
             if (record && record.email?.toLowerCase().trim() === email.toLowerCase().trim()) {
               isAuthorized = true;
               buyerEmail = record.email;
@@ -5246,7 +5282,13 @@ ${fontUrls}
               buyerAddress = record.address || 'N/A';
 
               // Catat & naikkan counter unduhan secara asynchronous di database
-              const updatedMeta = { ...currentMeta, download_count: downloadCount + 1, last_downloaded_at: new Date().toISOString() };
+              const nextCount = downloadCount + 1;
+              const updatedMeta = {
+                ...currentMeta,
+                email_download_count: nextCount,
+                download_count: nextCount,
+                last_downloaded_at: new Date().toISOString()
+              };
               ctx.waitUntil(
                 fetch(`${supabaseUrl}/rest/v1/font_history?id=eq.${hRow.id}`, {
                   method: 'PATCH',
@@ -5256,14 +5298,44 @@ ${fontUrls}
                     'Content-Type': 'application/json'
                   },
                   body: JSON.stringify({ metadata: updatedMeta })
-                }).catch(() => {})
+                }).catch((err) => console.error("[download-zip] Failed updating download counter:", err))
               );
             }
           }
         }
 // --- END FIX ---
 
-        if (!isAuthorized) return new Response("UNAUTHORIZED_ACCESS", { status: 401 });
+        if (!isAuthorized) {
+          const wantsHtml = (request.headers.get('Accept') || '').includes('text/html') && !authHeader;
+          if (wantsHtml) {
+            return new Response(
+              `<!DOCTYPE html>
+              <html>
+              <head>
+                <meta charset="utf-8">
+                <title>Sign In Required — BombasType</title>
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <style>
+                  body { font-family: Georgia, serif; background: #fffdf5; color: #2c241a; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 24px; box-sizing: border-box; }
+                  .card { background: #fdf6e3; border: 1px solid #2c241a; padding: 36px 28px; max-width: 480px; width: 100%; text-align: center; }
+                  h1 { font-size: 22px; text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 12px 0; }
+                  p { font-size: 14px; line-height: 1.6; color: #4a3c2c; margin: 0 0 24px 0; }
+                  .btn { display: inline-block; background: #2c241a; color: #fdf6e3; padding: 14px 28px; text-decoration: none; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; }
+                </style>
+              </head>
+              <body>
+                <div class="card">
+                  <h1>Sign In to Download</h1>
+                  <p>We could not verify this direct download link automatically. Please sign in to your <strong>User Vault</strong> with your purchase email and Order ID to access your files permanently.</p>
+                  <a href="https://bombastype.com/user/auth${email && transactionId ? `?email=${encodeURIComponent(email)}&key=${encodeURIComponent(transactionId)}` : ''}" class="btn">Open User Vault</a>
+                </div>
+              </body>
+              </html>`,
+              { status: 401, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+            );
+          }
+          return new Response("UNAUTHORIZED_ACCESS", { status: 401 });
+        }
 
         // 2. Ekstrak dan Bersihkan Nama File (AGAR TIDAK REFERENCE ERROR)
         const fontFile = decodeURIComponent(rawFile).split('/').pop();
