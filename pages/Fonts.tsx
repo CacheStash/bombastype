@@ -55,23 +55,23 @@ const ThumbnailCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId
       className="vintage-card flex flex-col p-0 overflow-hidden h-full cursor-pointer group"
       onClick={onView}
     >
-      <div className="aspect-3/2 w-full bg-transparent border-b border-vintage-ink relative overflow-hidden">
+      <div className="aspect-3/2 w-full bg-transparent border-b border-vintage-ink/15 relative overflow-hidden">
         {font.preview_images?.[0] && (
           <img 
             src={resolvePreviewUrl(font.preview_images[0]) || ''} 
             alt={font.name} 
             loading="lazy"
             decoding="async"
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
+            className="w-full h-full object-cover transition-opacity duration-200 group-hover:opacity-95" 
           />
         )}
-        <div className="absolute top-3 right-3 bg-vintage-paper/95 px-2.5 py-1 text-[12px] font-bold tracking-widest border border-vintage-ink flex items-center">
-          <DollarSign size={11} strokeWidth={2.2} className="text-vintage-accent shrink-0 mr-0.5" />
+        <div className="absolute top-3 right-3 bg-vintage-paper/95 px-2.5 py-1 text-xs font-semibold tabular-nums border border-vintage-ink/20 flex items-center">
+          <DollarSign size={11} strokeWidth={1.75} className="text-vintage-accent shrink-0 mr-0.5" />
           <span>{displayPrice}</span>
         </div>
         {promo && (
-          <div className="absolute top-3 left-3 bg-vintage-accent text-vintage-paper px-2 py-1 text-[9px] font-black uppercase tracking-tighter">
-            {promo.discount_percent}% OFF
+          <div className="absolute top-3 left-3 bg-vintage-accent text-vintage-paper px-2 py-1 text-[10px] font-semibold uppercase tracking-normal tabular-nums">
+            {promo.discount_percent}% off
           </div>
         )}
       </div>
@@ -343,7 +343,7 @@ const Fonts: React.FC = () => {
                     <button
                       key={promo.id}
                       onClick={() => { setActivePromoId(activePromoId === promo.id ? null : promo.id); setCurrentPage(1); }}
-                      className={`px-3 py-1 border border-vintage-ink text-[10px] font-bold uppercase transition-all whitespace-nowrap ${activePromoId === promo.id ? 'bg-vintage-ink text-vintage-paper' : 'hover:bg-vintage-ink/5'}`}
+                      className={`px-3 py-1 border border-vintage-ink text-[10px] font-bold uppercase transition-colors whitespace-nowrap ${activePromoId === promo.id ? 'bg-vintage-ink text-vintage-paper' : 'hover:bg-vintage-ink/5'}`}
                     >
                       {promo.name} <span className="text-vintage-accent">-{promo.discount_percent}%</span>
                     </button>
@@ -359,7 +359,7 @@ const Fonts: React.FC = () => {
               <span className="text-[10px] font-black uppercase tracking-widest mr-1 opacity-50">View:</span>
               <button 
                 onClick={() => setViewMode('thumbnail')}
-                className={`p-2.5 border transition-all duration-300 group ${
+                className={`p-2.5 border transition-colors duration-300 group ${
                   viewMode === 'thumbnail' 
                   ? 'bg-vintage-ink! text-vintage-background! border-vintage-ink' 
                   : 'bg-transparent border-vintage-ink/20 text-vintage-ink/40 hover:text-vintage-ink'
@@ -370,7 +370,7 @@ const Fonts: React.FC = () => {
               </button>
               <button 
                 onClick={() => setViewMode('character')}
-                className={`p-2.5 border transition-all duration-300 group ${
+                className={`p-2.5 border transition-colors duration-300 group ${
                   viewMode === 'character' 
                   ? 'bg-vintage-ink! text-vintage-background! border-vintage-ink' 
                   : 'bg-transparent border-vintage-ink/20 text-vintage-ink/40 hover:text-vintage-ink'
@@ -422,19 +422,19 @@ const Fonts: React.FC = () => {
         {/* PAGINATION */}
         {totalPages > 1 && (
           <div className="grid grid-cols-[1fr_1fr_2fr_1fr_1fr] w-full border-y border-vintage-ink bg-transparent relative z-50">
-            <button onClick={() => { setCurrentPage(1); window.scrollTo({ top: 0, behavior: 'smooth' }); }} disabled={currentPage === 1} className="flex items-center justify-center py-8 border-r border-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper transition-all disabled:opacity-20 group">
+            <button onClick={() => { setCurrentPage(1); window.scrollTo({ top: 0, behavior: 'smooth' }); }} disabled={currentPage === 1} className="flex items-center justify-center py-8 border-r border-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper transition-colors disabled:opacity-20 group">
               <ChevronsLeft size={32} strokeWidth={1} className="transition-transform group-hover:-translate-x-1" />
             </button>
-            <button onClick={() => { setCurrentPage(prev => Math.max(1, prev - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }} disabled={currentPage === 1} className="flex items-center justify-center py-8 border-r border-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper transition-all disabled:opacity-20 group">
+            <button onClick={() => { setCurrentPage(prev => Math.max(1, prev - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }} disabled={currentPage === 1} className="flex items-center justify-center py-8 border-r border-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper transition-colors disabled:opacity-20 group">
               <ChevronLeft size={32} strokeWidth={1} className="transition-transform group-hover:-translate-x-1" />
             </button>
             <div className="flex items-center justify-center py-8 border-r border-vintage-ink text-[11px] font-bold uppercase tracking-widest">
               Page {currentPage} / {totalPages}
             </div>
-            <button onClick={() => { setCurrentPage(prev => Math.min(totalPages, prev + 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }} disabled={currentPage === totalPages} className="flex items-center justify-center py-8 border-r border-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper transition-all disabled:opacity-20 group">
+            <button onClick={() => { setCurrentPage(prev => Math.min(totalPages, prev + 1)); window.scrollTo({ top: 0, behavior: 'smooth' }); }} disabled={currentPage === totalPages} className="flex items-center justify-center py-8 border-r border-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper transition-colors disabled:opacity-20 group">
               <ChevronRight size={32} strokeWidth={1} className="transition-transform group-hover:translate-x-1" />
             </button>
-            <button onClick={() => { setCurrentPage(totalPages); window.scrollTo({ top: 0, behavior: 'smooth' }); }} disabled={currentPage === totalPages} className="flex items-center justify-center py-8 hover:bg-vintage-ink hover:text-vintage-paper transition-all disabled:opacity-20 group">
+            <button onClick={() => { setCurrentPage(totalPages); window.scrollTo({ top: 0, behavior: 'smooth' }); }} disabled={currentPage === totalPages} className="flex items-center justify-center py-8 hover:bg-vintage-ink hover:text-vintage-paper transition-colors disabled:opacity-20 group">
               <ChevronsRight size={32} strokeWidth={1} className="transition-transform group-hover:translate-x-1" />
             </button>
           </div>

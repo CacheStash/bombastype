@@ -243,7 +243,7 @@ const FontDetail: React.FC = () => {
                       key={i}
                       type="button"
                       onClick={() => setCurrentSlide(i)}
-                      className={`relative shrink-0 w-24 lg:w-full aspect-1160/772 overflow-hidden border transition-all duration-300 cursor-pointer ${
+                      className={`relative shrink-0 w-24 lg:w-full aspect-1160/772 overflow-hidden border transition-colors duration-300 cursor-pointer ${
                         isActive 
                           ? 'border-vintage-accent ring-2 ring-vintage-accent/40 opacity-100 shadow-md' 
                           : 'border-vintage-ink/20 opacity-40 hover:opacity-80 hover:border-vintage-ink/50'
@@ -314,7 +314,7 @@ const FontDetail: React.FC = () => {
                 <button 
                   type="button"
                   onClick={(e) => { e.stopPropagation(); prevSlide(); }} 
-                  className="absolute left-0 top-0 h-full w-14 md:w-20 flex items-center justify-center bg-black/0 hover:bg-black/10 text-vintage-paper transition-all opacity-0 group-hover:opacity-100 z-30 cursor-pointer"
+                  className="absolute left-0 top-0 h-full w-14 md:w-20 flex items-center justify-center bg-black/0 hover:bg-black/10 text-vintage-paper transition-colors opacity-0 group-hover:opacity-100 z-30 cursor-pointer"
                   aria-label="Previous Slide"
                 >
                   <ChevronLeft size={44} strokeWidth={1} className="drop-shadow-md text-white" />
@@ -322,7 +322,7 @@ const FontDetail: React.FC = () => {
                 <button 
                   type="button"
                   onClick={(e) => { e.stopPropagation(); nextSlide(); }} 
-                  className="absolute right-0 top-0 h-full w-14 md:w-20 flex items-center justify-center bg-black/0 hover:bg-black/10 text-vintage-paper transition-all opacity-0 group-hover:opacity-100 z-30 cursor-pointer"
+                  className="absolute right-0 top-0 h-full w-14 md:w-20 flex items-center justify-center bg-black/0 hover:bg-black/10 text-vintage-paper transition-colors opacity-0 group-hover:opacity-100 z-30 cursor-pointer"
                   aria-label="Next Slide"
                 >
                   <ChevronRight size={44} strokeWidth={1} className="drop-shadow-md text-white" />
@@ -426,7 +426,7 @@ const FontDetail: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsFullscreenOpen(false)}
-                className="p-2 border border-white/20 hover:bg-white hover:text-black transition-all cursor-pointer"
+                className="p-2 border border-white/20 hover:bg-white hover:text-black transition-colors cursor-pointer"
                 title="Close (Esc)"
               >
                 <X size={20} />
@@ -451,7 +451,7 @@ const FontDetail: React.FC = () => {
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); prevSlide(); }}
-                    className="fixed left-4 top-1/2 -translate-y-1/2 p-3 bg-black/50 border border-white/20 text-white hover:bg-white hover:text-black transition-all cursor-pointer z-50"
+                    className="fixed left-4 top-1/2 -translate-y-1/2 p-3 bg-black/50 border border-white/20 text-white hover:bg-white hover:text-black transition-colors cursor-pointer z-50"
                     title="Previous"
                   >
                     <ChevronLeft size={28} />
@@ -459,7 +459,7 @@ const FontDetail: React.FC = () => {
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); nextSlide(); }}
-                    className="fixed right-4 top-1/2 -translate-y-1/2 p-3 bg-black/50 border border-white/20 text-white hover:bg-white hover:text-black transition-all cursor-pointer z-50"
+                    className="fixed right-4 top-1/2 -translate-y-1/2 p-3 bg-black/50 border border-white/20 text-white hover:bg-white hover:text-black transition-colors cursor-pointer z-50"
                     title="Next"
                   >
                     <ChevronRight size={28} />

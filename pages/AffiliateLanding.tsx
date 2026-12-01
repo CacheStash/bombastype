@@ -519,7 +519,7 @@ const AffiliateLanding: React.FC = () => {
               ].map((m) => (
                 <div 
                   key={m.step}
-                  className={`p-6 border flex flex-col justify-between transition-all ${
+                  className={`p-6 border flex flex-col justify-between transition-colors ${
                     m.highlight 
                       ? 'border-vintage-accent bg-vintage-paper shadow-sm' 
                       : 'border-vintage-ink/20 bg-white hover:border-vintage-ink/40'
@@ -1132,7 +1132,7 @@ const AffiliateLanding: React.FC = () => {
               <button 
                 type="submit" 
                 disabled={loading}
-                className="vintage-btn w-full py-4 bg-vintage-ink! text-vintage-background! text-xs tracking-[0.3em] font-bold hover:opacity-90 disabled:opacity-40 transition-all uppercase"
+                className="vintage-btn w-full py-4 bg-vintage-ink! text-vintage-background! text-xs tracking-[0.3em] font-bold hover:opacity-90 disabled:opacity-40 transition-colors uppercase"
               >
                 {loading ? 'ACTIVATING PARTNER PROFILE...' : 'ACTIVATE ASSOCIATE ACCOUNT'}
               </button>

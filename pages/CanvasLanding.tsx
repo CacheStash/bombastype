@@ -308,7 +308,7 @@ const CanvasLanding: React.FC = () => {
                   <div>
                     <div className="flex items-center justify-between mb-6">
                       <span className="text-xl font-display opacity-40">IV.</span>
-                      <Sparkles size={22} className="text-vintage-accent" />
+                      <Layers size={20} strokeWidth={1.5} className="text-vintage-accent" />
                     </div>
                     <h3 className="text-xl font-display mb-3 tracking-wide">{p4.title}</h3>
                     <div className="text-sm leading-relaxed text-vintage-ink/75" dangerouslySetInnerHTML={{ __html: p4.content }} />
@@ -462,7 +462,7 @@ const CanvasLanding: React.FC = () => {
               rel="noopener noreferrer"
               onClick={handleLaunchCanvas}
               style={{ backgroundColor: '#fdf6e3', color: '#2c241a' }}
-              className="inline-flex items-center gap-3 bg-[#fdf6e3] !text-[#2c241a] hover:!bg-vintage-accent hover:!text-white transition-all px-9 py-4 font-bold text-xs uppercase tracking-[0.2em] shadow-lg cursor-pointer"
+              className="inline-flex items-center gap-3 bg-[#fdf6e3] !text-[#2c241a] hover:!bg-vintage-accent hover:!text-white transition-colors px-9 py-4 font-bold text-xs uppercase tracking-[0.2em] shadow-lg cursor-pointer"
             >
               <span style={{ color: '#2c241a' }} className="font-bold !text-[#2c241a]">Launch FontCanvas Studio</span>
               <ArrowUpRight size={18} style={{ color: '#2c241a' }} className="!text-[#2c241a]" />

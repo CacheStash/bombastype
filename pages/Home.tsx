@@ -470,7 +470,7 @@ export default function Home() {
                 <button 
                   type="button"
                   onClick={handlePrevFont}
-                  className="vintage-btn p-1.5 text-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper flex items-center justify-center transition-all"
+                  className="vintage-btn p-1.5 text-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper flex items-center justify-center transition-colors"
                   title="Previous Font"
                   aria-label="Previous Font"
                 >
@@ -492,7 +492,7 @@ export default function Home() {
                 <button 
                   type="button"
                   onClick={handleNextFont}
-                  className="vintage-btn p-1.5 text-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper flex items-center justify-center transition-all"
+                  className="vintage-btn p-1.5 text-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper flex items-center justify-center transition-colors"
                   title="Next Font"
                   aria-label="Next Font"
                 >

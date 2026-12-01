@@ -16,21 +16,22 @@
   --color-vintage-ink: #2c241a;
   --color-vintage-accent: #8b6b4a;
   --color-vintage-border: #4a3c2c;
+  --ease-unslop: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
-  /* RESET GLOBAL: Memaksa semua border menggunakan warna tinta */
+  /* Default subtle archival hairline without !important so utility opacity/semantic borders work naturally */
   *, ::after, ::before, ::backdrop, ::file-selector-button {
-    border-color: var(--color-vintage-ink) !important;
+    border-color: rgba(44, 36, 26, 0.16);
   }
 
   body {
-    /* FIX: Menggunakan properti standar dengan !important agar gagal load teratasi */
     background-color: var(--color-vintage-background) !important;
     color: var(--color-vintage-ink);
     @apply font-serif;
     margin: 0;
     min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3 {
@@ -41,35 +42,38 @@
 @layer components {
   /* Navbar & Shared Borders */
   nav.border-y, nav.border-b {
-    border-color: var(--color-vintage-ink) !important;
+    border-color: rgba(44, 36, 26, 0.2);
   }
 
-  /* Ornate & Card: Solid 1px untuk konsistensi dengan Navbar */
+  /* Ornate & Card: Quiet 1px hairline */
   .ornate-border {
-    border: 1px solid var(--color-vintage-ink) !important;
-    background-color: var(--color-vintage-paper) !important;
+    border: 1px solid rgba(44, 36, 26, 0.22);
+    background-color: var(--color-vintage-paper);
     @apply p-6 md:p-12 lg:p-20 relative flex flex-col;
   }
 
   .vintage-card {
-    border: 1px solid var(--color-vintage-ink) !important;
-    background-color: rgba(255, 255, 255, 0.05);
-    @apply p-6 transition-all duration-300;
+    border: 1px solid rgba(44, 36, 26, 0.18);
+    background-color: rgba(255, 255, 255, 0.35);
+    @apply p-6;
+    transition: border-color 160ms var(--ease-unslop), background-color 160ms var(--ease-unslop);
     box-shadow: none !important;
   }
 
   .vintage-card:hover {
-    border-color: var(--color-vintage-accent) !important;
+    border-color: rgba(44, 36, 26, 0.38);
   }
 
   /* Buttons */
   .vintage-btn {
-    @apply px-6 py-2 uppercase tracking-[0.2em] font-bold transition-all duration-300 inline-flex items-center justify-center cursor-pointer;
-    font-family: var(--font-display);
-    font-size: 10px;
+    @apply px-6 py-2 uppercase font-semibold inline-flex items-center justify-center cursor-pointer;
+    font-family: var(--font-serif);
+    font-size: 11px;
+    letter-spacing: 0.1em;
     background-color: transparent;
     color: var(--color-vintage-ink);
-    border: 1px solid var(--color-vintage-ink) !important;
+    border: 1px solid var(--color-vintage-ink);
+    transition: background-color 160ms var(--ease-unslop), color 160ms var(--ease-unslop), border-color 160ms var(--ease-unslop), transform 120ms var(--ease-unslop);
   }
 
   .vintage-btn:hover {
@@ -77,11 +81,16 @@
     color: var(--color-vintage-background) !important;
   }
 
+  .vintage-btn:active {
+    transform: scale(0.98);
+  }
+
   .btn-reverse-footer {
     background-color: var(--color-vintage-paper) !important;
     color: var(--color-vintage-ink) !important;
     border: 1px solid var(--color-vintage-paper) !important;
-    @apply transition-all duration-300 inline-flex items-center justify-center cursor-pointer;
+    @apply inline-flex items-center justify-center cursor-pointer;
+    transition: background-color 160ms var(--ease-unslop), color 160ms var(--ease-unslop), transform 120ms var(--ease-unslop);
   }
 
   .btn-reverse-footer:hover {
@@ -89,13 +98,16 @@
     color: var(--color-vintage-paper) !important;
   }
 
+  .btn-reverse-footer:active {
+    transform: scale(0.98);
+  }
+
   .footer-payment-badge {
-    border: 1px solid rgba(253, 246, 227, 0.4) !important;
-    border-color: rgba(253, 246, 227, 0.4) !important;
-    color: rgba(253, 246, 227, 0.4) !important;
+    border: 1px solid rgba(253, 246, 227, 0.35) !important;
+    color: rgba(253, 246, 227, 0.65) !important;
     padding: 2px 6px;
     font-size: 10px;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.08em;
     font-family: monospace;
     display: inline-block;
   }
@@ -103,7 +115,7 @@
   .nav-dropdown-item {
     background-color: transparent;
     color: var(--color-vintage-ink) !important;
-    transition: all 0.2s ease-in-out;
+    transition: background-color 140ms var(--ease-unslop), color 140ms var(--ease-unslop);
   }
 
   .nav-dropdown-item:hover {
@@ -112,15 +124,15 @@
   }
   
   .tab-btn {
-    border: 1px solid var(--color-vintage-ink) !important;
+    border: 1px solid rgba(44, 36, 26, 0.25);
     background-color: transparent !important;
     color: var(--color-vintage-ink) !important;
-    font-size: 10px;
-    font-weight: bold;
+    font-size: 11px;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.2em;
+    letter-spacing: 0.1em;
     padding: 8px 16px;
-    transition: all 0.2s ease-in-out;
+    transition: background-color 160ms var(--ease-unslop), color 160ms var(--ease-unslop), border-color 160ms var(--ease-unslop), transform 120ms var(--ease-unslop);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -128,38 +140,39 @@
   }
 
   .tab-btn:hover {
-    background-color: rgba(44, 36, 26, 0.08) !important;
+    background-color: rgba(44, 36, 26, 0.06) !important;
     color: var(--color-vintage-ink) !important;
   }
 
   .tab-btn:active {
-    transform: scale(0.96);
+    transform: scale(0.98);
   }
 
   .tab-btn.active {
     background-color: var(--color-vintage-ink) !important;
     color: var(--color-vintage-background) !important;
+    border-color: var(--color-vintage-ink) !important;
   }
 
   .tab-btn.active:hover {
     background-color: var(--color-vintage-ink) !important;
     color: var(--color-vintage-background) !important;
-    opacity: 0.9;
+    opacity: 0.92;
   }
 
   /* Admin Segmented Buttons (Dispatch Hub & Analytics Range) */
   .admin-segmented-btn {
     cursor: pointer !important;
-    transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease !important;
+    transition: background-color 150ms var(--ease-unslop), color 150ms var(--ease-unslop), transform 120ms var(--ease-unslop) !important;
   }
 
   .admin-segmented-btn:hover:not(.active) {
-    background-color: rgba(44, 36, 26, 0.12) !important;
+    background-color: rgba(44, 36, 26, 0.08) !important;
     color: var(--color-vintage-ink) !important;
   }
 
   .admin-segmented-btn:active {
-    transform: scale(0.97) !important;
+    transform: scale(0.98) !important;
   }
 
   .admin-segmented-btn.active {
@@ -177,8 +190,8 @@
   .alt-popover-btn {
     background-color: transparent !important;
     color: var(--color-vintage-ink) !important;
-    border: 1px solid rgba(44, 36, 26, 0.25) !important;
-    transition: all 0.15s ease-in-out;
+    border: 1px solid rgba(44, 36, 26, 0.22) !important;
+    transition: background-color 140ms var(--ease-unslop), color 140ms var(--ease-unslop), border-color 140ms var(--ease-unslop);
   }
   .alt-popover-btn .alt-glyph-preview {
     color: var(--color-vintage-ink);
@@ -231,25 +244,29 @@
     @apply text-vintage-accent text-xl;
   }
 
-  /* Canvas Landing Custom Buttons */
+  /* Canvas Landing Custom Buttons (Refined 1px Heritage Hairlines) */
   .canvas-specimen-btn {
-    border: 2px solid rgba(44, 36, 26, 0.4) !important;
+    border: 1px solid rgba(44, 36, 26, 0.35) !important;
     background-color: transparent !important;
     color: var(--color-vintage-ink) !important;
-    transition: all 0.25s ease-in-out !important;
+    transition: background-color 160ms var(--ease-unslop), color 160ms var(--ease-unslop), border-color 160ms var(--ease-unslop), transform 120ms var(--ease-unslop) !important;
   }
 
   .canvas-specimen-btn:hover {
     border-color: var(--color-vintage-accent) !important;
-    background-color: rgba(139, 107, 74, 0.15) !important;
+    background-color: rgba(139, 107, 74, 0.1) !important;
     color: var(--color-vintage-accent) !important;
+  }
+
+  .canvas-specimen-btn:active {
+    transform: scale(0.98);
   }
 
   .canvas-buynow-btn {
     background-color: var(--color-vintage-accent) !important;
     color: #ffffff !important;
-    border: 2px solid var(--color-vintage-accent) !important;
-    transition: all 0.25s ease-in-out !important;
+    border: 1px solid var(--color-vintage-accent) !important;
+    transition: background-color 160ms var(--ease-unslop), color 160ms var(--ease-unslop), border-color 160ms var(--ease-unslop), transform 120ms var(--ease-unslop) !important;
   }
 
   .canvas-buynow-btn:hover {
@@ -258,11 +275,15 @@
     color: var(--color-vintage-ink) !important;
   }
 
+  .canvas-buynow-btn:active {
+    transform: scale(0.98);
+  }
+
   .canvas-editor-btn {
     background-color: var(--color-vintage-ink) !important;
     color: var(--color-vintage-paper) !important;
-    border: 2px solid var(--color-vintage-ink) !important;
-    transition: all 0.25s ease-in-out !important;
+    border: 1px solid var(--color-vintage-ink) !important;
+    transition: background-color 160ms var(--ease-unslop), color 160ms var(--ease-unslop), border-color 160ms var(--ease-unslop), transform 120ms var(--ease-unslop) !important;
   }
 
   .canvas-editor-btn:hover {
@@ -271,11 +292,15 @@
     color: var(--color-vintage-ink) !important;
   }
 
+  .canvas-editor-btn:active {
+    transform: scale(0.98);
+  }
+
   /* Admin Order Action Buttons (.ZIP, .TXT, WEB) */
   .admin-order-action-btn {
     background-color: var(--color-vintage-paper) !important;
     color: var(--color-vintage-ink) !important;
-    border: 1px solid var(--color-vintage-ink) !important;
+    border: 1px solid rgba(44, 36, 26, 0.35) !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -283,10 +308,10 @@
     padding: 4px 10px !important;
     font-size: 9px !important;
     font-weight: 700 !important;
-    letter-spacing: 0.1em !important;
+    letter-spacing: 0.08em !important;
     text-transform: uppercase !important;
     cursor: pointer !important;
-    transition: all 0.2s ease-in-out !important;
+    transition: background-color 150ms var(--ease-unslop), color 150ms var(--ease-unslop), border-color 150ms var(--ease-unslop), transform 120ms var(--ease-unslop) !important;
     text-decoration: none !important;
     white-space: nowrap !important;
     line-height: 1 !important;

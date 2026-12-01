@@ -179,7 +179,7 @@ const Navbar = ({ onStateChange }: NavbarProps) => {
       </motion.div>
 
       {/* 2. NAVIGATION BAR */}
-      <nav className={`w-full sticky top-0 z-100 transition-all duration-300 py-2 ${
+      <nav className={`w-full sticky top-0 z-100 transition-colors duration-300 py-2 ${
         isScrolled 
           ? "bg-vintage-paper border-b border-vintage-ink" 
           : "bg-vintage-paper border-y border-vintage-ink"
@@ -224,8 +224,8 @@ const Navbar = ({ onStateChange }: NavbarProps) => {
               >
                 <span>{link.name}</span>
                 {link.isNew && (
-                  <span className="bg-vintage-ink text-vintage-paper text-[6px] px-1 py-0 h-3 leading-none flex items-center font-bold tracking-wider rounded-[2px] self-start -mt-0.5">
-                    BETA
+                  <span className="text-[8px] font-mono text-vintage-accent tracking-normal self-start -mt-0.5">
+                    Beta
                   </span>
                 )}
               </Link>
@@ -360,7 +360,7 @@ const Navbar = ({ onStateChange }: NavbarProps) => {
                               <Link 
                                 key={idx} 
                                 to={item.path} 
-                                className="group/item block p-6 hover:bg-vintage-ink/5 transition-all"
+                                className="group/item block p-6 hover:bg-vintage-ink/5 transition-colors"
                                 onClick={() => setIsSearchOpen(false)}
                               >
                                 <div className="flex flex-col gap-4">
@@ -368,7 +368,7 @@ const Navbar = ({ onStateChange }: NavbarProps) => {
                                     <span className="text-lg md:text-xl font-display leading-none text-vintage-ink group-hover/item:text-vintage-accent transition-colors">
                                       {item.title}
                                     </span>
-                                    <ArrowRight size={16} className="opacity-0 group-hover/item:opacity-100 -translate-x-4 group-hover/item:translate-x-0 transition-all text-vintage-accent" />
+                                    <ArrowRight size={16} className="opacity-0 group-hover/item:opacity-100 -translate-x-4 group-hover/item:translate-x-0 transition-colors text-vintage-accent" />
                                   </div>
                                   
                                   {item.type === 'font' && (
@@ -383,7 +383,7 @@ const Navbar = ({ onStateChange }: NavbarProps) => {
                                               src={resolvePreviewUrl(img) || ''} 
                                               loading="lazy"
                                               decoding="async"
-                                              className="w-full h-full object-contain grayscale group-hover/item:grayscale-0 transition-all duration-700 opacity-70 group-hover/item:opacity-100 scale-105 group-hover/item:scale-100" 
+                                              className="w-full h-full object-contain grayscale group-hover/item:grayscale-0 transition-colors duration-700 opacity-70 group-hover/item:opacity-100 scale-105 group-hover/item:scale-100" 
                                               alt="preview" 
                                             />
                                           </div>
@@ -592,7 +592,7 @@ const Navbar = ({ onStateChange }: NavbarProps) => {
                               <Link 
                                 key={idx} 
                                 to={item.path} 
-                                className="block p-4 hover:bg-vintage-ink/5 transition-all"
+                                className="block p-4 hover:bg-vintage-ink/5 transition-colors"
                                 onClick={() => setIsSearchOpen(false)}
                               >
                                 <div className="flex flex-col gap-2">
