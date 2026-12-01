@@ -137,12 +137,12 @@ export default function Footer() {
 
         {/* KOLOM 2: TOOLS & LAB (No dropdown, direct clean text links) */}
         <div className="flex flex-col gap-2.5">
-          <span className="opacity-50 tracking-[0.1em] mb-1 font-serif uppercase text-[11px] text-vintage-paper">Tools & Lab</span>
+          <span className="opacity-40 tracking-[0.2em] mb-1 italic font-serif uppercase text-[11px] text-vintage-paper">TOOLS & LAB</span>
           <a 
             href="https://canvas.bombastype.com" 
             target="_blank" 
             rel="noopener noreferrer" 
-            className="hover:underline opacity-90 hover:opacity-100 transition-opacity tracking-wider w-fit flex items-center gap-2 text-vintage-paper"
+            className="hover:underline opacity-90 hover:opacity-100 transition-opacity tracking-widest w-fit flex items-center gap-2 text-vintage-paper"
           >
             <span>FONTCANVAS STUDIO</span>
             <span className="text-[9px] font-mono opacity-60 tracking-normal">Beta</span>
@@ -151,7 +151,7 @@ export default function Footer() {
             href="https://fontshift.bombastype.com" 
             target="_blank" 
             rel="noopener noreferrer" 
-            className="hover:underline opacity-90 hover:opacity-100 transition-opacity tracking-wider w-fit flex items-center gap-2 text-vintage-paper"
+            className="hover:underline opacity-90 hover:opacity-100 transition-opacity tracking-widest w-fit flex items-center gap-2 text-vintage-paper"
           >
             <span>FONTSHIFT CONVERTER</span>
             <span className="text-[9px] font-mono opacity-60 tracking-normal">Free</span>
@@ -164,10 +164,10 @@ export default function Footer() {
               e.preventDefault();
               await openFontopsyWithAuth('https://fontopsy.bombastype.com');
             }}
-            className="hover:underline opacity-90 hover:opacity-100 transition-opacity tracking-widest w-fit flex items-center gap-1.5 text-vintage-paper"
+            className="hover:underline opacity-90 hover:opacity-100 transition-opacity tracking-widest w-fit flex items-center gap-2 text-vintage-paper"
           >
             <span>FONTOPSY</span>
-            <span className="bg-vintage-accent text-vintage-paper text-[7px] px-1 py-0 h-3 leading-none flex items-center font-bold tracking-wider rounded-[2px] self-start -mt-0.5">FREE</span>
+            <span className="text-[9px] font-mono opacity-60 tracking-normal">Free</span>
           </a>
         </div>
 
