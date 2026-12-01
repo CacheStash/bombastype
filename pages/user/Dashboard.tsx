@@ -9,7 +9,6 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import MyFontsHistory from './MyFontsHistory';
 import AccountSettings from './AccountSettings'; 
-import UserMessages from './UserMessages';
 import AffiliatePortal from './AffiliatePortal';
 import Support from './Support';
 
