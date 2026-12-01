@@ -3,76 +3,82 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useReducer, useRef, useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
 import { 
   Send, Megaphone, ShieldCheck, Trash2, ArrowLeft, 
-  Calendar, History, Inbox, CheckCircle2, MessageSquare, 
-  Plus, AlertCircle, Clock
+  History, Inbox, CheckCircle2, MessageSquare, 
+  Plus, AlertCircle, Clock, RefreshCw
 } from 'lucide-react';
+import {
+  messagesMachineReducer,
+  initialMessagesMachineState,
+  MailboxMessage
+} from '../../lib/machines/messagesMachine';
 
 const PAGE_SIZE = 10;
 
 const UserMessages = () => {
-  const [messages, setMessages] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [selectedMessage, setSelectedMessage] = useState<any>(null);
-  const [tab, setTab] = useState<'inbox' | 'sent'>('inbox');
-  
-  // Stats & Pagination
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [currentPage, setCurrentPage] = useState(0);
-  const [totalCount, setTotalCount] = useState(0);
+  const [state, dispatch] = useReducer(messagesMachineReducer, initialMessagesMachineState);
+  const { tab, currentPage, view, fetchPhase, sendPhase, messages, unreadCount, totalCount } = state;
 
-  // Form States
+  // Form Input States
   const [subject, setSubject] = useState('');
   const [content, setContent] = useState('');
   const [replyContent, setReplyContent] = useState('');
-  const [sending, setSending] = useState(false);
 
-  useEffect(() => { fetchMessages(); }, [tab, currentPage]);
+  // Race-condition & unmount guards
+  const requestSeqRef = useRef(0);
+  const mountedRef = useRef(true);
 
-  const fetchMessages = async () => {
-    setLoading(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+  const selectedMessage = view.mode === 'detail' ? view.message : null;
+  const showForm = view.mode === 'compose';
+  const loading = fetchPhase.status === 'loading';
+  const sending = sendPhase.status === 'sending';
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestSeqRef.current += 1;
+    };
+  }, []);
+
+  const fetchMessages = useCallback(async (silent = false) => {
+    const seq = ++requestSeqRef.current;
+    dispatch({ type: 'FETCH_START', silent });
 
     try {
+      const { data: { user }, error: authErr } = await supabase.auth.getUser();
+      if (authErr) throw authErr;
+      if (!user) {
+        if (mountedRef.current && seq === requestSeqRef.current) {
+          dispatch({ type: 'FETCH_ERROR', message: 'Please sign in to view your messages.' });
+        }
+        return;
+      }
+
       const userJoinedAt = user.created_at;
 
-      // 1. Ambil ID Pesan yang SUDAH DIBACA
-      const { data: readData } = await supabase
-        .from('font_message_reads')
-        .select('message_id')
-        .eq('user_id', user.id);
-      const readIds = readData?.map(r => r.message_id) || [];
+      const [readRes, hiddenRes, unreadRes] = await Promise.all([
+        supabase.from('font_message_reads').select('message_id').eq('user_id', user.id),
+        supabase.from('font_message_hides').select('message_id').eq('user_id', user.id),
+        supabase
+          .from('font_messages')
+          .select('id, recipient_id, is_read, created_at')
+          .or(`recipient_id.eq.${user.id},and(recipient_id.is.null,created_at.gte.${userJoinedAt})`)
+      ]);
 
-      // 2. Ambil ID Pesan yang DISEMBUNYIKAN
-      const { data: hiddenData } = await supabase
-        .from('font_message_hides')
-        .select('message_id')
-        .eq('user_id', user.id);
-      const hiddenIds = hiddenData?.map(h => h.message_id) || [];
+      if (!mountedRef.current || seq !== requestSeqRef.current) return;
 
-      // 3. Hitung Unread Count
-      const { data: unreadData } = await supabase
-        .from('font_messages')
-        .select('id, recipient_id, is_read, created_at')
-        .or(`recipient_id.eq.${user.id},and(recipient_id.is.null,created_at.gte.${userJoinedAt})`);
+      const readIds = readRes.data?.map(r => r.message_id) || [];
+      const hiddenIds = hiddenRes.data?.map(h => h.message_id) || [];
 
-      const actualUnread = unreadData?.filter(m => {
+      const actualUnread = unreadRes.data?.filter(m => {
         if (hiddenIds.includes(m.id)) return false;
-        if (m.recipient_id === null) {
-          return !readIds.includes(m.id);
-        } else {
-          return !m.is_read;
-        }
+        return m.recipient_id === null ? !readIds.includes(m.id) : !m.is_read;
       }).length || 0;
-      
-      setUnreadCount(actualUnread);
 
-      // 4. Main Query Data
       let query = supabase.from('font_messages').select('*', { count: 'exact' });
       if (tab === 'inbox') {
         query = query.or(`recipient_id.eq.${user.id},and(recipient_id.is.null,created_at.gte.${userJoinedAt})`);
@@ -85,50 +91,80 @@ const UserMessages = () => {
         .range(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE - 1);
 
       if (error) throw error;
+      if (!mountedRef.current || seq !== requestSeqRef.current) return;
 
-      if (data) {
-        const processed = data.map(m => ({
-          ...m,
-          is_actually_read: m.recipient_id === null ? readIds.includes(m.id) : m.is_read
-        }));
-        
-        const filtered = tab === 'inbox' ? processed.filter(m => !hiddenIds.includes(m.id)) : processed;
-        setMessages(filtered);
-        setTotalCount(count || 0);
-      }
+      const processed: MailboxMessage[] = (data || []).map((m: any) => ({
+        ...m,
+        is_actually_read: m.recipient_id === null ? readIds.includes(m.id) : m.is_read
+      }));
+
+      const filtered = tab === 'inbox' ? processed.filter(m => !hiddenIds.includes(m.id)) : processed;
+      dispatch({
+        type: 'FETCH_SUCCESS',
+        messages: filtered,
+        unreadCount: actualUnread,
+        totalCount: count || 0
+      });
     } catch (err: any) {
-      console.error("FETCH_ERROR:", err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const markAsRead = async (message: any) => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    if (tab === 'inbox' && !message.is_actually_read) {
-      if (message.recipient_id === null) {
-        await supabase.from('font_message_reads').insert([{ user_id: user.id, message_id: message.id }]);
-      } else {
-        await supabase.from('font_messages').update({ is_read: true }).eq('id', message.id);
+      console.error('[UserMessages] FETCH_ERROR:', err);
+      if (mountedRef.current && seq === requestSeqRef.current) {
+        dispatch({
+          type: 'FETCH_ERROR',
+          message: err?.message || 'Failed to load messages. Please try again.'
+        });
       }
-      fetchMessages();
     }
-    setSelectedMessage(message);
+  }, [tab, currentPage]);
+
+  useEffect(() => {
+    fetchMessages(false);
+  }, [fetchMessages]);
+
+  // Tab visibility resilience: silently refresh inbox when user returns to tab
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchMessages(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [fetchMessages]);
+
+  const markAsRead = async (message: MailboxMessage) => {
+    dispatch({ type: 'OPEN_DETAIL', message });
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      if (tab === 'inbox' && !message.is_actually_read) {
+        if (message.recipient_id === null) {
+          const { error } = await supabase.from('font_message_reads').insert([{ user_id: user.id, message_id: message.id }]);
+          if (error) console.warn('[UserMessages] Mark broadcast read warning:', error.message);
+        } else {
+          const { error } = await supabase.from('font_messages').update({ is_read: true }).eq('id', message.id);
+          if (error) console.warn('[UserMessages] Mark direct read warning:', error.message);
+        }
+        fetchMessages(true);
+      }
+    } catch (err) {
+      console.error('[UserMessages] markAsRead error:', err);
+    }
   };
 
   const handleSend = async (e: React.FormEvent, isReply = false) => {
     e.preventDefault();
-    setSending(true);
+    if (sending) return;
+    dispatch({ type: 'SEND_START' });
+
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("AUTH_SESSION_MISSING");
+      if (!user) throw new Error('Your session has expired. Please sign in again.');
 
-      const { data: admin } = await supabase.from('fontadmin').select('id').limit(1).single();
-      if (!admin) throw new Error("ADMIN_NOT_FOUND");
+      const { data: admin, error: adminErr } = await supabase.from('fontadmin').select('id').limit(1).single();
+      if (adminErr || !admin) throw new Error('Support recipient is temporarily unavailable.');
 
-      const payload = isReply ? {
+      const payload = isReply && selectedMessage ? {
         sender_id: user.id,
         recipient_id: admin.id,
         subject: `RE: ${selectedMessage.subject}`,
@@ -144,26 +180,41 @@ const UserMessages = () => {
 
       const { error } = await supabase.from('font_messages').insert([payload]);
       if (error) throw error;
-      alert("Communication Dispatched Successfully");
-      setSubject(''); setContent(''); setReplyContent(''); 
-      setShowForm(false); setSelectedMessage(null); fetchMessages();
+
+      if (!mountedRef.current) return;
+      setSubject('');
+      setContent('');
+      setReplyContent('');
+      dispatch({ type: 'SEND_SUCCESS', message: 'Message dispatched successfully.' });
+      fetchMessages(true);
     } catch (err: any) {
-      alert("ERROR: " + err.message);
-    } finally {
-      setSending(false);
+      console.error('[UserMessages] SEND_ERROR:', err);
+      if (mountedRef.current) {
+        dispatch({ type: 'SEND_ERROR', message: err?.message || 'Failed to send message.' });
+      }
     }
   };
 
   const handleDelete = async (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    if (!confirm("Discard this correspondence from your folio?")) return;
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!confirm('Discard this correspondence from your folio?')) return;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
 
-    await supabase.from('font_message_hides').insert([{ user_id: user.id, message_id: id }]);
-    setMessages(messages.filter(m => m.id !== id));
-    if (selectedMessage?.id === id) setSelectedMessage(null);
-    fetchMessages();
+      const { error } = await supabase.from('font_message_hides').insert([{ user_id: user.id, message_id: id }]);
+      if (error) throw error;
+
+      if (mountedRef.current) {
+        dispatch({ type: 'REMOVE_MESSAGE_OPTIMISTIC', id });
+        fetchMessages(true);
+      }
+    } catch (err: any) {
+      console.error('[UserMessages] DELETE_ERROR:', err);
+      if (mountedRef.current) {
+        dispatch({ type: 'SEND_ERROR', message: err?.message || 'Failed to remove message.' });
+      }
+    }
   };
 
   return (
@@ -182,7 +233,7 @@ const UserMessages = () => {
             <div className="flex flex-wrap gap-4 w-full md:w-auto">
               <div className="flex bg-vintage-paper/50 border border-vintage-ink p-1">
                 <button 
-                  onClick={() => {setTab('inbox'); setCurrentPage(0);}} 
+                  onClick={() => dispatch({ type: 'SWITCH_TAB', tab: 'inbox' })} 
                   className={`px-6 py-2 text-[10px] font-bold tracking-widest flex items-center gap-3 transition-all relative ${tab === 'inbox' ? 'bg-vintage-ink text-vintage-paper' : 'hover:bg-vintage-ink/5'}`}
                 >
                   <Inbox size={14}/> INBOX
@@ -193,7 +244,7 @@ const UserMessages = () => {
                   )}
                 </button>
                 <button 
-                  onClick={() => {setTab('sent'); setCurrentPage(0);}} 
+                  onClick={() => dispatch({ type: 'SWITCH_TAB', tab: 'sent' })} 
                   className={`px-6 py-2 text-[10px] font-bold tracking-widest flex items-center gap-3 border-l border-vintage-ink transition-all ${tab === 'sent' ? 'bg-vintage-ink text-vintage-paper' : 'hover:bg-vintage-ink/5'}`}
                 >
                   <History size={14}/> SENT
@@ -201,7 +252,7 @@ const UserMessages = () => {
               </div>
 
               <button 
-                onClick={() => setShowForm(!showForm)} 
+                onClick={() => dispatch({ type: showForm ? 'CLOSE_COMPOSE' : 'OPEN_COMPOSE' })} 
                 className="vintage-btn btn-reverse px-8 py-3 text-[10px]"
               >
                 {showForm ? 'CLOSE FORM' : <span className="flex items-center gap-2"><Plus size={14} /> NEW DISPATCH</span>}
@@ -211,11 +262,25 @@ const UserMessages = () => {
         )}
       </div>
 
+      {sendPhase.status === 'success' && (
+        <div role="status" className="border border-emerald-700/30 bg-emerald-50/70 px-5 py-3 text-xs text-emerald-900 flex items-center justify-between">
+          <span className="flex items-center gap-2"><CheckCircle2 size={14} /> {sendPhase.message}</span>
+          <button onClick={() => dispatch({ type: 'CLEAR_FEEDBACK' })} className="text-[10px] font-bold uppercase underline">Dismiss</button>
+        </div>
+      )}
+
+      {sendPhase.status === 'error' && (
+        <div role="alert" className="border border-red-800/30 bg-red-50/70 px-5 py-3 text-xs text-red-900 flex items-center justify-between">
+          <span className="flex items-center gap-2"><AlertCircle size={14} /> {sendPhase.message}</span>
+          <button onClick={() => dispatch({ type: 'CLEAR_FEEDBACK' })} className="text-[10px] font-bold uppercase underline">Dismiss</button>
+        </div>
+      )}
+
       {selectedMessage ? (
         /* DETAIL VIEW: ARCHIVAL PAPER STYLE */
         <div className="vintage-card bg-white p-0 overflow-hidden max-w-4xl mx-auto border-double border-4 border-vintage-ink animate-in fade-in slide-in-from-bottom-2 duration-300">
           <div className="p-4 border-b border-vintage-ink bg-vintage-ink/5 flex justify-between items-center text-[10px] font-bold tracking-widest uppercase">
-            <button onClick={() => setSelectedMessage(null)} className="flex items-center gap-2 hover:text-vintage-accent transition-colors">
+            <button onClick={() => dispatch({ type: 'CLOSE_DETAIL' })} className="flex items-center gap-2 hover:text-vintage-accent transition-colors">
               <ArrowLeft size={14} /> Back to Folio
             </button>
             {tab === 'inbox' && (
@@ -302,6 +367,13 @@ const UserMessages = () => {
           <div className="space-y-3">
             {loading ? (
               <div className="p-20 text-center animate-pulse italic opacity-40 font-serif">Syncing communication streams...</div>
+            ) : fetchPhase.status === 'error' ? (
+              <div role="alert" className="p-12 border border-red-800/30 bg-red-50/50 text-center space-y-4">
+                <p className="text-xs text-red-900">{fetchPhase.message}</p>
+                <button onClick={() => fetchMessages(false)} className="vintage-btn px-6 py-2 text-[10px] inline-flex items-center gap-2">
+                  <RefreshCw size={12} /> Retry
+                </button>
+              </div>
             ) : messages.length === 0 ? (
               <div className="p-20 border border-dashed border-vintage-ink/30 text-center opacity-40 font-serif italic uppercase tracking-widest text-[10px]">No correspondences found in this folio</div>
             ) : (
@@ -352,7 +424,7 @@ const UserMessages = () => {
             <div className="flex justify-center items-center gap-6 pt-10">
               <button 
                 disabled={currentPage === 0} 
-                onClick={() => setCurrentPage(p => p - 1)} 
+                onClick={() => dispatch({ type: 'SET_PAGE', page: currentPage - 1 })} 
                 className="p-2 border border-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper transition-all disabled:opacity-20"
               >
                 <ArrowLeft size={18}/>
@@ -360,7 +432,7 @@ const UserMessages = () => {
               <span className="text-[10px] font-bold tracking-[0.4em] uppercase text-vintage-ink/60">Folio {currentPage + 1} / {Math.ceil(totalCount / PAGE_SIZE)}</span>
               <button 
                 disabled={(currentPage + 1) * PAGE_SIZE >= totalCount} 
-                onClick={() => setCurrentPage(p => p + 1)} 
+                onClick={() => dispatch({ type: 'SET_PAGE', page: currentPage + 1 })} 
                 className="p-2 border border-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper transition-all disabled:opacity-20"
               >
                 <ArrowLeft size={18} className="rotate-180"/>
