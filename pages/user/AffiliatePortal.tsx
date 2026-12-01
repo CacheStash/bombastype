@@ -3,8 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useReducer, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
+import {
+  affiliatePortalReducer,
+  initialAffiliatePortalState,
+  safeStorageGet,
+  safeStorageSet
+} from '../../lib/machines/affiliatePortalMachine';
 import { 
   Copy, Check, ArrowRight, Clock, CheckCircle2, DollarSign, CircleDollarSign,
   AlertCircle, Share2, ExternalLink, Settings, Save, Mail, Hash,
@@ -49,7 +55,22 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
   const [affiliate, setAffiliate] = useState<any>(null);
   const [commissions, setCommissions] = useState<any[]>([]);
   const [payoutHistory, setPayoutHistory] = useState<PayoutItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [machine, dispatch] = useReducer(affiliatePortalReducer, initialAffiliatePortalState);
+  const mountedRef = useRef(true);
+  const fetchSeqRef = useRef(0);
+  const withdrawAbortRef = useRef<AbortController | null>(null);
+  const settingsAbortRef = useRef<AbortController | null>(null);
+
+  // Derived mutually-exclusive flags from formal state machine
+  const loading = machine.loadPhase.status === 'loading';
+  const savingSettings = machine.settingsPhase.status === 'saving';
+  const settingsSuccess = machine.settingsPhase.status === 'success' ? machine.settingsPhase.message : '';
+  const settingsError = machine.settingsPhase.status === 'error' ? machine.settingsPhase.message : '';
+  const showWithdrawModal = machine.withdrawPhase.status !== 'closed';
+  const isWithdrawing = machine.withdrawPhase.status === 'submitting';
+  const withdrawSuccess = machine.withdrawPhase.status === 'success' ? machine.withdrawPhase.receipt : null;
+  const withdrawError = machine.withdrawPhase.status === 'open' ? (machine.withdrawPhase.error || '') : '';
+
   const isFirstMount = React.useRef(true);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCoupon, setCopiedCoupon] = useState(false);
@@ -74,21 +95,18 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
   const [editStreetAddress, setEditStreetAddress] = useState('');
   const [autoPayoutEnabled, setAutoPayoutEnabled] = useState(true);
 
-  const [savingSettings, setSavingSettings] = useState(false);
   const [userEmail, setUserEmail] = useState('');
-  const [isWithdrawing, setIsWithdrawing] = useState(false);
-  const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [withdrawInputAmount, setWithdrawInputAmount] = useState('50.00');
-  const [withdrawSuccess, setWithdrawSuccess] = useState<{
-    grossAmount: number;
-    feeAmount: number;
-    netAmount: number;
-    receiver: string;
-    batchId: string;
-  } | null>(null);
-  const [withdrawError, setWithdrawError] = useState('');
-  const [settingsSuccess, setSettingsSuccess] = useState('');
-  const [settingsError, setSettingsError] = useState('');
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      fetchSeqRef.current += 1;
+      withdrawAbortRef.current?.abort();
+      settingsAbortRef.current?.abort();
+    };
+  }, []);
 
   // Custom Coupon & Discount State (10% to 30%)
   const [affiliateCoupon, setAffiliateCoupon] = useState<any>(null);
@@ -111,8 +129,10 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
   }, [isActive]);
 
   const fetchAffiliateData = async (isSilent = false) => {
-    if (!isSilent) setLoading(true);
+    const seq = ++fetchSeqRef.current;
+    dispatch({ type: 'LOAD_START', silent: isSilent });
     const { data: { user } } = await supabase.auth.getUser();
+    if (!mountedRef.current || seq !== fetchSeqRef.current) return;
     if (user) {
       setUserEmail(user.email || '');
 
@@ -128,7 +148,11 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
         if (buyerData?.full_name) {
           resolvedName = buyerData.full_name;
         }
-      } catch (_) {}
+      } catch (err) {
+        console.warn('[AffiliatePortal] Buyer profile lookup warning:', err);
+      }
+
+      if (!mountedRef.current || seq !== fetchSeqRef.current) return;
 
       if (resolvedName) {
         setEditFullName(resolvedName);
@@ -141,6 +165,7 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
         .eq('user_id', user.id)
         .maybeSingle();
 
+      if (!mountedRef.current || seq !== fetchSeqRef.current) return;
       setAffiliate(affData);
 
       if (affData) {
@@ -156,8 +181,8 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
         if (affData.postal_code) setEditPostalCode(affData.postal_code);
         if (affData.street_address) setEditStreetAddress(affData.street_address);
 
-        // Auto Payout Preference
-        const cachedPref = localStorage.getItem(`aff_auto_payout_${affData.id}`);
+        // Auto Payout Preference (Safari Private Browsing safe)
+        const cachedPref = safeStorageGet(`aff_auto_payout_${affData.id}`);
         if (affData.auto_payout_enabled !== undefined && affData.auto_payout_enabled !== null) {
           setAutoPayoutEnabled(affData.auto_payout_enabled !== false);
         } else if (cachedPref !== null) {
@@ -282,12 +307,15 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
           } else {
             synthesizePayoutHistory(loadedComms);
           }
-        } catch {
+        } catch (err) {
+          console.warn('[AffiliatePortal] Payout history fallback synthesis:', err);
           synthesizePayoutHistory(loadedComms);
         }
       }
     }
-    setLoading(false);
+    if (mountedRef.current && seq === fetchSeqRef.current) {
+      dispatch({ type: 'LOAD_SUCCESS' });
+    }
   };
 
   // Real-time custom vanity code availability checker
@@ -423,7 +451,7 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
     const nextVal = !autoPayoutEnabled;
     setAutoPayoutEnabled(nextVal);
     if (affiliate?.id) {
-      localStorage.setItem(`aff_auto_payout_${affiliate.id}`, nextVal ? '1' : '0');
+      safeStorageSet(`aff_auto_payout_${affiliate.id}`, nextVal ? '1' : '0');
       try {
         await supabase
           .from('affiliates')
@@ -454,11 +482,10 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
 
   const handleUpdateSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSettingsSuccess('');
-    setSettingsError('');
+    if (savingSettings) return;
 
     if (!editFullName.trim() || editFullName.trim().length < 2) {
-      setSettingsError('Legal Full Name is required for partner compliance and payout verification.');
+      dispatch({ type: 'SETTINGS_SAVE_ERROR', message: 'Legal Full Name is required for partner compliance and payout verification.' });
       return;
     }
 
@@ -467,34 +494,39 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(cleanEmail)) {
-      setSettingsError('Please provide a valid PayPal email address for payouts.');
+      dispatch({ type: 'SETTINGS_SAVE_ERROR', message: 'Please provide a valid PayPal email address for payouts.' });
       return;
     }
 
     if (cleanCode.length < 3 || cleanCode.length > 20) {
-      setSettingsError('Vanity code must be between 3 and 20 alphanumeric characters (A-Z, 0-9, dash, underscore).');
+      dispatch({ type: 'SETTINGS_SAVE_ERROR', message: 'Vanity code must be between 3 and 20 alphanumeric characters (A-Z, 0-9, dash, underscore).' });
       return;
     }
 
     if (vanityCodeAvailability === 'taken') {
-      setSettingsError(`The vanity code "${cleanCode}" is already taken by another creator. Please select another.`);
+      dispatch({ type: 'SETTINGS_SAVE_ERROR', message: `The vanity code "${cleanCode}" is already taken by another creator. Please select another.` });
       return;
     }
 
     if (!editPhoneNumber.trim()) {
-      setSettingsError('Phone number is required for partner identification.');
+      dispatch({ type: 'SETTINGS_SAVE_ERROR', message: 'Phone number is required for partner identification.' });
       return;
     }
 
     if (!editCountry.trim() || !editStateProvince.trim() || !editCity.trim() || !editPostalCode.trim() || !editStreetAddress.trim()) {
-      setSettingsError('All physical address details (Country, State/Province, City, Postal Code, Street Address) are required for partner compliance.');
+      dispatch({ type: 'SETTINGS_SAVE_ERROR', message: 'All physical address details (Country, State/Province, City, Postal Code, Street Address) are required for partner compliance.' });
       return;
     }
 
-    setSavingSettings(true);
+    settingsAbortRef.current?.abort();
+    const controller = new AbortController();
+    settingsAbortRef.current = controller;
+    const timeoutId = window.setTimeout(() => controller.abort(), 20000);
+
+    dispatch({ type: 'SETTINGS_SAVE_START' });
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error("Authentication session expired. Please sign in again.");
+      if (!session) throw new Error('Authentication session expired. Please sign in again.');
 
       const res = await fetch('/api/affiliate/save-settings', {
         method: 'POST',
@@ -502,6 +534,7 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session.access_token}`
         },
+        signal: controller.signal,
         body: JSON.stringify({
           fullName: editFullName.trim(),
           paypalEmail: cleanEmail,
@@ -519,10 +552,19 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
         })
       });
 
-      const data = await res.json();
+      const data = (await res.json()) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+        affiliate?: any;
+        fullName?: string;
+        coupon?: any;
+      };
       if (!res.ok || !data.success) {
         throw new Error(data.message || data.error || 'Failed to save settings.');
       }
+
+      if (!mountedRef.current || controller.signal.aborted) return;
 
       if (data.affiliate) {
         setAffiliate(data.affiliate);
@@ -539,12 +581,21 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
         setCouponDiscountPercent(Number(data.coupon.discount_value || data.coupon.discount_percentage || 10));
       }
 
-      localStorage.setItem(`aff_auto_payout_${affiliate.id}`, autoPayoutEnabled ? '1' : '0');
-      setSettingsSuccess('Affiliate account profile & audience coupon updated successfully!');
+      safeStorageSet(`aff_auto_payout_${affiliate.id}`, autoPayoutEnabled ? '1' : '0');
+      dispatch({
+        type: 'SETTINGS_SAVE_SUCCESS',
+        message: 'Affiliate account profile & audience coupon updated successfully!'
+      });
     } catch (err: any) {
-      setSettingsError(err.message || 'Failed to update account settings.');
+      console.error('[AffiliatePortal] Settings save error:', err);
+      if (mountedRef.current) {
+        const msg = err?.name === 'AbortError'
+          ? 'Request timed out. Please try again.'
+          : (err?.message || 'Failed to update account settings.');
+        dispatch({ type: 'SETTINGS_SAVE_ERROR', message: msg });
+      }
     } finally {
-      setSavingSettings(false);
+      window.clearTimeout(timeoutId);
     }
   };
 
@@ -633,30 +684,33 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
       return;
     }
     setWithdrawInputAmount(readyAmount.toFixed(2));
-    setWithdrawError('');
-    setWithdrawSuccess(null);
-    setShowWithdrawModal(true);
+    dispatch({ type: 'OPEN_WITHDRAW_MODAL' });
   };
 
   // Safe fallback alias for any button referencing the legacy name
   const handleInstantWithdraw = handleOpenWithdrawModal;
 
   const executeWithdrawal = async () => {
+    if (isWithdrawing) return;
     const targetAmt = Number(withdrawInputAmount);
     if (isNaN(targetAmt) || targetAmt < AFFILIATE_MIN_PAYOUT_USD) {
-      setWithdrawError(`Minimum withdrawal amount is $${AFFILIATE_MIN_PAYOUT_USD.toFixed(2)} USD.`);
+      dispatch({ type: 'WITHDRAW_ERROR', message: `Minimum withdrawal amount is $${AFFILIATE_MIN_PAYOUT_USD.toFixed(2)} USD.` });
       return;
     }
     if (targetAmt > readyAmount + 0.001) {
-      setWithdrawError(`Requested amount ($${targetAmt.toFixed(2)}) exceeds your cleared balance ($${readyAmount.toFixed(2)}).`);
+      dispatch({ type: 'WITHDRAW_ERROR', message: `Requested amount ($${targetAmt.toFixed(2)}) exceeds your cleared balance ($${readyAmount.toFixed(2)}).` });
       return;
     }
 
-    setIsWithdrawing(true);
-    setWithdrawError('');
+    withdrawAbortRef.current?.abort();
+    const controller = new AbortController();
+    withdrawAbortRef.current = controller;
+    const timeoutId = window.setTimeout(() => controller.abort(), 30000);
+
+    dispatch({ type: 'WITHDRAW_SUBMIT' });
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error("Session expired. Please log in again.");
+      if (!session) throw new Error('Session expired. Please log in again.');
 
       const res = await fetch('/api/affiliate/request-withdraw', {
         method: 'POST',
@@ -664,24 +718,45 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session.access_token}`
         },
+        signal: controller.signal,
         body: JSON.stringify({ amount: targetAmt })
       });
 
-      const data = await res.json() as any;
-      if (!res.ok) throw new Error(data.message || data.error || "Withdrawal failed.");
+      const data = (await res.json()) as {
+        message?: string;
+        error?: string;
+        grossAmount?: number;
+        feeAmount?: number;
+        netAmount?: number;
+        amount?: number;
+        receiver?: string;
+        payoutBatchId?: string;
+      };
+      if (!res.ok) throw new Error(data.message || data.error || 'Withdrawal failed.');
 
-      await fetchAffiliateData();
-      setWithdrawSuccess({
-        grossAmount: Number(data.grossAmount || targetAmt),
-        feeAmount: Number(data.feeAmount || 0),
-        netAmount: Number(data.netAmount || data.amount || targetAmt),
-        receiver: data.receiver || affiliate.paypal_email,
-        batchId: data.payoutBatchId || ''
+      await fetchAffiliateData(true);
+      if (!mountedRef.current || controller.signal.aborted) return;
+
+      dispatch({
+        type: 'WITHDRAW_SUCCESS',
+        receipt: {
+          grossAmount: Number(data.grossAmount || targetAmt),
+          feeAmount: Number(data.feeAmount || 0),
+          netAmount: Number(data.netAmount || data.amount || targetAmt),
+          receiver: data.receiver || affiliate.paypal_email,
+          batchId: data.payoutBatchId || ''
+        }
       });
     } catch (err: any) {
-      setWithdrawError(err.message || "Withdrawal failed. Please try again.");
+      console.error('[AffiliatePortal] Withdrawal error:', err);
+      if (mountedRef.current) {
+        const msg = err?.name === 'AbortError'
+          ? 'Withdrawal request timed out. Please check your payout history before retrying.'
+          : (err?.message || 'Withdrawal failed. Please try again.');
+        dispatch({ type: 'WITHDRAW_ERROR', message: msg });
+      }
     } finally {
-      setIsWithdrawing(false);
+      window.clearTimeout(timeoutId);
     }
   };
 
@@ -2000,8 +2075,7 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
                     if (affiliate.city) setEditCity(affiliate.city);
                     if (affiliate.postal_code) setEditPostalCode(affiliate.postal_code);
                     if (affiliate.street_address) setEditStreetAddress(affiliate.street_address);
-                    setSettingsError('');
-                    setSettingsSuccess('');
+                    dispatch({ type: 'SETTINGS_RESET_FEEDBACK' });
                   }}
                   className="py-3.5 px-6 text-xs uppercase tracking-wider border border-vintage-ink bg-vintage-paper hover:bg-vintage-ink/5 transition-colors"
                 >
@@ -2032,7 +2106,7 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
                 </div>
               </div>
               <button 
-                onClick={() => { if (!isWithdrawing) { setShowWithdrawModal(false); setWithdrawError(''); setWithdrawSuccess(null); } }}
+                onClick={() => dispatch({ type: 'CLOSE_WITHDRAW_MODAL' })}
                 disabled={isWithdrawing}
                 className="p-1 text-vintage-ink/60 hover:text-vintage-ink border border-transparent hover:border-vintage-ink/20 transition-colors cursor-pointer rounded-xs"
               >
@@ -2076,7 +2150,7 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
                   )}
                 </div>
                 <button
-                  onClick={() => { setShowWithdrawModal(false); setWithdrawSuccess(null); }}
+                  onClick={() => dispatch({ type: 'CLOSE_WITHDRAW_MODAL' })}
                   className="w-full py-2.5 bg-vintage-ink text-vintage-paper font-bold text-xs uppercase tracking-wider border border-vintage-ink hover:bg-vintage-accent transition-all cursor-pointer rounded-xs"
                 >
                   Close Window
@@ -2206,7 +2280,7 @@ const AffiliatePortal: React.FC<AffiliatePortalProps> = ({ isActive = true }) =>
                 <div className="flex gap-3 pt-2">
                   <button
                     type="button"
-                    onClick={() => { setShowWithdrawModal(false); setWithdrawError(''); }}
+                    onClick={() => dispatch({ type: 'CLOSE_WITHDRAW_MODAL' })}
                     disabled={isWithdrawing}
                     className="flex-1 py-2.5 border border-vintage-ink/20 hover:border-vintage-ink text-vintage-ink text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50 cursor-pointer rounded-xs"
                   >
