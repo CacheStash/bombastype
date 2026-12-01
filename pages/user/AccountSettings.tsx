@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useReducer, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
 import { 
   ShieldCheck, 
@@ -22,14 +22,33 @@ import { Link } from 'react-router-dom';
 import { CountryCombobox } from '../../components/CountryCombobox';
 import { COUNTRIES, PROVINCES_BY_COUNTRY, findCountryByName, getCitiesForState, detectClientLocation } from '../../utils/affiliateGeo';
 import { validateLegitEmail } from '../../lib/emailValidator';
+import {
+  accountSettingsReducer,
+  initialAccountSettingsState
+} from '../../lib/machines/accountSettingsMachine';
 
 const AccountSettings = () => {
-  // Password State
+  const [machine, dispatch] = useReducer(accountSettingsReducer, initialAccountSettingsState);
+  const mountedRef = useRef(true);
+
+  // Derived mutually-exclusive state flags (prevents impossible states)
+  const profileLoading =
+    machine.profilePhase.status === 'validating_email' ||
+    machine.profilePhase.status === 'saving';
+  const profileSuccess =
+    machine.profilePhase.status === 'success' ? machine.profilePhase.message : '';
+  const profileError =
+    machine.profilePhase.status === 'error' ? machine.profilePhase.message : '';
+
+  const passwordLoading = machine.passwordPhase.status === 'saving';
+  const passwordSuccess =
+    machine.passwordPhase.status === 'success' ? machine.passwordPhase.message : '';
+  const passwordError =
+    machine.passwordPhase.status === 'error' ? machine.passwordPhase.message : '';
+
+  // Password Form Inputs
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordLoading, setPasswordLoading] = useState(false);
-  const [passwordSuccess, setPasswordSuccess] = useState('');
-  const [passwordError, setPasswordError] = useState('');
 
   // Transaction Keys State
   const [checkoutCodes, setCheckoutCodes] = useState<string[]>([]);
@@ -47,78 +66,91 @@ const AccountSettings = () => {
   const [streetAddress, setStreetAddress] = useState('');
   const [isAffiliate, setIsAffiliate] = useState(false);
 
-  const [profileLoading, setProfileLoading] = useState(false);
-  const [profileSuccess, setProfileSuccess] = useState('');
-  const [profileError, setProfileError] = useState('');
-
   useEffect(() => {
+    mountedRef.current = true;
+    let cancelled = false;
+
     const loadUserData = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      setCurrentUser(user);
-      const emailVal = user.email || '';
-      setUserEmail(emailVal);
-      setEditEmail(emailVal);
+      dispatch({ type: 'LOAD_START' });
+      try {
+        const { data: { user }, error: authErr } = await supabase.auth.getUser();
+        if (authErr) throw authErr;
+        if (cancelled || !user) {
+          if (!cancelled) dispatch({ type: 'LOAD_SUCCESS' });
+          return;
+        }
 
-      // 1. Fetch from fontbuyer (User Profile & Base Address), fallback to user metadata
-      const { data: buyer } = await supabase
-        .from('fontbuyer')
-        .select('full_name, address, email')
-        .eq('id', user.id)
-        .maybeSingle();
+        setCurrentUser(user);
+        const emailVal = user.email || '';
+        setUserEmail(emailVal);
+        setEditEmail(emailVal);
 
-      const resolvedFullName = buyer?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || '';
-      if (resolvedFullName) {
-        setFullName(resolvedFullName);
-      }
+        // 1. Fetch from fontbuyer (User Profile & Base Address), fallback to user metadata
+        const [buyerRes, affRes, historyRes] = await Promise.all([
+          supabase.from('fontbuyer').select('full_name, address, email').eq('id', user.id).maybeSingle(),
+          supabase.from('affiliates').select('*').eq('user_id', user.id).maybeSingle(),
+          supabase.from('font_history').select('transaction_id').eq('user_id', user.id).order('download_date', { ascending: false })
+        ]);
 
-      if (buyer?.email && !emailVal) {
-        setUserEmail(buyer.email);
-        setEditEmail(buyer.email);
-      }
+        if (cancelled) return;
 
-      // 2. Fetch from affiliates to sync structured address if user is also an affiliate
-      const { data: aff } = await supabase
-        .from('affiliates')
-        .select('*')
-        .eq('user_id', user.id)
-        .maybeSingle();
+        const buyer = buyerRes.data;
+        const resolvedFullName = buyer?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || '';
+        if (resolvedFullName) {
+          setFullName(resolvedFullName);
+        }
 
-      if (aff) {
-        setIsAffiliate(true);
-        if (aff.country) setCountry(aff.country);
-        if (aff.state_province) setStateProvince(aff.state_province);
-        if (aff.city) setCity(aff.city);
-        if (aff.postal_code) setPostalCode(aff.postal_code);
-        if (aff.street_address) setStreetAddress(aff.street_address);
-      } else if (buyer?.address) {
-        // Fallback: If address is a single text string, prefill street address
-        setStreetAddress(buyer.address);
-      } else {
-        // Auto-suggest country and province from client location
-        detectClientLocation().then(geo => {
-          setCountry(prev => (prev === 'United States' ? geo.country : prev));
-          if (geo.stateProvince) {
-            setStateProvince(prev => (prev === 'California' ? geo.stateProvince : prev));
-          }
-        }).catch(() => {});
-      }
+        if (buyer?.email && !emailVal) {
+          setUserEmail(buyer.email);
+          setEditEmail(buyer.email);
+        }
 
-      // 3. Fetch purchase history transaction codes
-      const { data: history } = await supabase
-        .from('font_history')
-        .select('transaction_id')
-        .eq('user_id', user.id)
-        .order('download_date', { ascending: false });
+        const aff = affRes.data;
+        if (aff) {
+          setIsAffiliate(true);
+          if (aff.country) setCountry(aff.country);
+          if (aff.state_province) setStateProvince(aff.state_province);
+          if (aff.city) setCity(aff.city);
+          if (aff.postal_code) setPostalCode(aff.postal_code);
+          if (aff.street_address) setStreetAddress(aff.street_address);
+        } else if (buyer?.address) {
+          setStreetAddress(buyer.address);
+        } else {
+          // Auto-suggest country and province from client location
+          detectClientLocation()
+            .then(geo => {
+              if (cancelled || !geo) return;
+              if (geo.countryName) {
+                setCountry(prev => (prev === 'United States' ? geo.countryName! : prev));
+              }
+              if (geo.region) {
+                setStateProvince(prev => (prev === 'California' ? geo.region! : prev));
+              }
+            })
+            .catch(err => console.warn('[AccountSettings] Geo auto-detect skipped:', err));
+        }
 
-      if (history && history.length > 0) {
-        const codes = history.map((item: any) => item.transaction_id);
-        setCheckoutCodes(codes);
-        setSelectedCode(codes[0]);
+        const history = historyRes.data;
+        if (history && history.length > 0) {
+          const codes = history.map((item: any) => item.transaction_id);
+          setCheckoutCodes(codes);
+          setSelectedCode(codes[0]);
+        }
+
+        dispatch({ type: 'LOAD_SUCCESS' });
+      } catch (err: any) {
+        console.error('[AccountSettings] Failed to load account data:', err);
+        if (!cancelled) {
+          dispatch({ type: 'LOAD_ERROR', message: err?.message || 'Unable to load account details.' });
+        }
       }
     };
 
     loadUserData();
+    return () => {
+      cancelled = true;
+      mountedRef.current = false;
+    };
   }, []);
 
   const handleCountryChange = (selectedCountry: string) => {
@@ -134,38 +166,55 @@ const AccountSettings = () => {
 
   const handleCopy = () => {
     if (!selectedCode) return;
-    navigator.clipboard.writeText(selectedCode);
+    navigator.clipboard.writeText(selectedCode).catch(err =>
+      console.warn('[AccountSettings] Clipboard copy failed:', err)
+    );
     alert("KEY COPIED TO ARCHIVE: " + selectedCode);
   };
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    setProfileError('');
-    setProfileSuccess('');
+    if (profileLoading) return;
 
     if (!fullName.trim()) {
-      setProfileError('Full Name is required for your commercial license certificate.');
+      dispatch({ type: 'PROFILE_SAVE_ERROR', message: 'Full Name is required for your commercial license certificate.' });
       return;
     }
 
     const cleanEmail = editEmail.trim().toLowerCase();
     if (!cleanEmail) {
-      setProfileError('Email address is required.');
+      dispatch({ type: 'PROFILE_SAVE_ERROR', message: 'Email address is required.' });
+      return;
+    }
+
+    if (!currentUser?.id) {
+      dispatch({ type: 'PROFILE_SAVE_ERROR', message: 'Session not ready. Please reload the page.' });
       return;
     }
 
     // Layered Anti-Dummy Email Validation (Disposable domains, typos, live MX check)
     if (cleanEmail !== userEmail) {
-      setProfileLoading(true);
-      const emailCheck = await validateLegitEmail(cleanEmail);
-      if (!emailCheck.isValid) {
-        setProfileLoading(false);
-        setProfileError(emailCheck.message || 'Disposable, fake, or invalid email address detected. Please provide a genuine email.');
+      dispatch({ type: 'PROFILE_VALIDATE_EMAIL' });
+      try {
+        const emailCheck = await validateLegitEmail(cleanEmail);
+        if (!mountedRef.current) return;
+        if (!emailCheck.isValid) {
+          dispatch({
+            type: 'PROFILE_SAVE_ERROR',
+            message: emailCheck.message || 'Disposable, fake, or invalid email address detected. Please provide a genuine email.'
+          });
+          return;
+        }
+      } catch (emailErr: any) {
+        console.error('[AccountSettings] Email validation error:', emailErr);
+        if (mountedRef.current) {
+          dispatch({ type: 'PROFILE_SAVE_ERROR', message: 'Could not verify email domain. Please try again.' });
+        }
         return;
       }
     }
 
-    setProfileLoading(true);
+    dispatch({ type: 'PROFILE_SAVE_START' });
 
     try {
       const fullAddress = [
@@ -189,7 +238,7 @@ const AccountSettings = () => {
 
       // 2. Two-Way Sync: If user is also an affiliate, sync structured address to affiliates table
       if (isAffiliate) {
-        await supabase
+        const { error: affSyncErr } = await supabase
           .from('affiliates')
           .update({
             country: country.trim(),
@@ -200,6 +249,7 @@ const AccountSettings = () => {
             updated_at: new Date().toISOString()
           })
           .eq('user_id', currentUser.id);
+        if (affSyncErr) console.warn('[AccountSettings] Affiliate address sync warning:', affSyncErr.message);
       }
 
       // 3. Update Supabase Auth user metadata & login credential if changed
@@ -210,43 +260,58 @@ const AccountSettings = () => {
       const { error: authError } = await supabase.auth.updateUser(authUpdatePayload);
       if (authError) throw authError;
 
+      if (!mountedRef.current) return;
+
       if (cleanEmail !== userEmail) {
         setUserEmail(cleanEmail);
-        setProfileSuccess('Profile and login credentials updated successfully! Note: A confirmation link may have been sent to your new email. Your new info will apply to all future licenses, and you can re-download past licenses from Purchase History.');
+        dispatch({
+          type: 'PROFILE_SAVE_SUCCESS',
+          message: 'Profile and login credentials updated successfully! Note: A confirmation link may have been sent to your new email. Your new info will apply to all future licenses, and you can re-download past licenses from Purchase History.'
+        });
       } else {
-        setProfileSuccess('Account profile updated successfully! Your updated name and billing address will appear on future licenses, and you can re-download updated certificates from Purchase History.');
+        dispatch({
+          type: 'PROFILE_SAVE_SUCCESS',
+          message: 'Account profile updated successfully! Your updated name and billing address will appear on future licenses, and you can re-download updated certificates from Purchase History.'
+        });
       }
     } catch (err: any) {
-      setProfileError(err.message || 'Failed to update account details.');
-    } finally {
-      setProfileLoading(false);
+      console.error('[AccountSettings] Profile update error:', err);
+      if (mountedRef.current) {
+        dispatch({ type: 'PROFILE_SAVE_ERROR', message: err?.message || 'Failed to update account details.' });
+      }
     }
   };
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPasswordError('');
-    setPasswordSuccess('');
+    if (passwordLoading) return;
 
     if (newPassword !== confirmPassword) {
-      setPasswordError("Passwords do not match!");
+      dispatch({ type: 'PASSWORD_SAVE_ERROR', message: 'Passwords do not match!' });
       return;
     }
     if (newPassword.length < 6) {
-      setPasswordError("Password must be at least 6 characters.");
+      dispatch({ type: 'PASSWORD_SAVE_ERROR', message: 'Password must be at least 6 characters.' });
       return;
     }
 
-    setPasswordLoading(true);
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (error) {
-      setPasswordError(error.message);
-    } else {
-      setPasswordSuccess("Security password updated successfully!");
-      setNewPassword('');
-      setConfirmPassword('');
+    dispatch({ type: 'PASSWORD_SAVE_START' });
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (!mountedRef.current) return;
+      if (error) {
+        dispatch({ type: 'PASSWORD_SAVE_ERROR', message: error.message });
+      } else {
+        dispatch({ type: 'PASSWORD_SAVE_SUCCESS', message: 'Security password updated successfully!' });
+        setNewPassword('');
+        setConfirmPassword('');
+      }
+    } catch (err: any) {
+      console.error('[AccountSettings] Password update error:', err);
+      if (mountedRef.current) {
+        dispatch({ type: 'PASSWORD_SAVE_ERROR', message: err?.message || 'Failed to update password.' });
+      }
     }
-    setPasswordLoading(false);
   };
 
   const provinceOptions = PROVINCES_BY_COUNTRY[country] || [];
