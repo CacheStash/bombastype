@@ -19,6 +19,27 @@
   --ease-unslop: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes specimen-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.specimen-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  animation: specimen-marquee var(--marquee-duration, 16s) linear infinite;
+}
+
+.specimen-marquee-wrap:hover .specimen-marquee-track {
+  animation-play-state: paused;
+}
+
 @layer base {
   /* RESET GLOBAL: Konsisten menggunakan warna tinta solid seperti garis separator navbar */
   *, ::after, ::before, ::backdrop, ::file-selector-button {

@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase';
 import { useCart } from '../context/CartContext';
 import TypeTester from '../components/TypeTester';
 import { loadProtectedFontFace, appendMetricProjectionParam, projectDisplayText } from '../utils/secureFontLoader';
+import { SpecimenMarquee } from '../components/SpecimenMarquee';
 import { setCachedFonts, getFontSlug } from '../utils/fontCache';
 
 // --- SUB-COMPONENTS: STYLING ELEMENTS ---
@@ -62,34 +63,34 @@ const FontCard = ({
     
     {/* 2. Character Previews */}
     <div className="w-full px-2 overflow-hidden bg-vintage-ink/1 shrink-0">
-      <h3 
-        className={`text-4xl md:text-6xl leading-[1.6] break-all tracking-tight py-6 transition-opacity duration-200 ${isFontReady ? 'opacity-100' : 'opacity-0'}`}
-        style={{ fontFamily: `"${fontName}-preview-${primaryIndex}"`, fontVariantLigatures: "none" }} 
-      >
-        {projectDisplayText('ABCDEFGHIJKLMNOPQRSTUVWXYZ', primaryFile)}
-      </h3>
+      <SpecimenMarquee
+        text={projectDisplayText('ABCDEFGHIJKLMNOPQRSTUVWXYZ', primaryFile)}
+        isFontReady={isFontReady}
+        className={`text-4xl md:text-6xl leading-[1.6] tracking-tight py-6 transition-opacity duration-200 ${isFontReady ? 'opacity-100' : 'opacity-0'}`}
+        style={{ fontFamily: `"${fontName}-preview-${primaryIndex}"`, fontVariantLigatures: "none" }}
+      />
     </div>
     
     <hr className="w-full border-vintage-ink/20 shrink-0 my-0" />
     
     <div className="w-full px-2 overflow-hidden bg-vintage-ink/1 flex items-center justify-center shrink-0 py-2 md:py-4">
-      <h3 
-        className={`text-4xl md:text-6xl leading-none break-all tracking-tight text-vintage-ink transition-opacity duration-200 ${isFontReady ? 'opacity-100' : 'opacity-0'}`}
+      <SpecimenMarquee
+        text={projectDisplayText('0123456789', primaryFile)}
+        isFontReady={isFontReady}
+        className={`text-4xl md:text-6xl leading-none tracking-tight text-vintage-ink transition-opacity duration-200 ${isFontReady ? 'opacity-100' : 'opacity-0'}`}
         style={{ fontFamily: `"${fontName}-preview-${primaryIndex}"`, transform: 'translateY(0.05em)' }}
-      >
-        {projectDisplayText('0123456789', primaryFile)}
-      </h3>
+      />
     </div>
 
     <hr className="w-full border-vintage-ink/20 shrink-0 my-0" />
 
     <div className="w-full px-2 overflow-hidden bg-vintage-ink/2 flex items-center justify-center shrink-0">
-      <h3 
-        className={`text-3xl md:text-5xl leading-[1.6] break-all tracking-tight py-4 text-vintage-ink transition-opacity duration-200 ${isFontReady ? 'opacity-100' : 'opacity-0'}`}
-        style={{ fontFamily: `"${fontName}-preview-${primaryIndex}"`, fontVariantLigatures: "none" }} 
-      >
-        {projectDisplayText('abcdefghijklmnopqrstuvwxyz', primaryFile)}
-      </h3>
+      <SpecimenMarquee
+        text={projectDisplayText('abcdefghijklmnopqrstuvwxyz', primaryFile)}
+        isFontReady={isFontReady}
+        className={`text-3xl md:text-5xl leading-[1.6] tracking-tight py-4 text-vintage-ink transition-opacity duration-200 ${isFontReady ? 'opacity-100' : 'opacity-0'}`}
+        style={{ fontFamily: `"${fontName}-preview-${primaryIndex}"`, fontVariantLigatures: "none" }}
+      />
     </div>
 
     <hr className="w-full border-vintage-ink/20 shrink-0 my-0" />
