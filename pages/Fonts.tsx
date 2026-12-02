@@ -114,12 +114,13 @@ const ThumbnailCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId
 };
 
 // --- COMPONENT: CHARACTER CARD (4x3 Style / Text View) ---
-const CharacterCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId, onCopyAffiliate }: any) => {
+const CharacterCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId, onCopyAffiliate, isFontReady }: any) => {
   const primaryIdx = font.metadata?.primary_font_index || 0;
   const files = Array.isArray(font.font_files) ? font.font_files : [font.file_url];
   const primaryFile = files[primaryIdx] || files[0];
   const basePrice = font.price || 25;
   const displayPrice = promo ? (basePrice * (1 - (promo.discount_percent / 100))).toFixed(0) : basePrice;
+  const readyClass = isFontReady ? 'opacity-100' : 'opacity-0';
 
   return (
     <motion.div 
@@ -140,7 +141,7 @@ const CharacterCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId
       {/* 2. Tengah Atas: Preview Huruf A-Z */}
       <div className="w-full px-2 overflow-hidden bg-vintage-ink/1 shrink-0">
         <h3 
-          className="text-4xl md:text-6xl leading-[1.6] break-all tracking-tight py-6"
+          className={`text-4xl md:text-6xl leading-[1.6] break-all tracking-tight py-6 transition-opacity duration-200 ${readyClass}`}
           style={{ 
             fontFamily: `"${font.name}-preview-${primaryIdx}"`,
             fontVariantLigatures: "none" 
@@ -155,7 +156,7 @@ const CharacterCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId
       {/* 3. Tengah Bawah: Angka 0-9 (Fix Terpotong dengan transform) */}
       <div className="w-full px-2 overflow-hidden bg-vintage-ink/1 flex items-center justify-center shrink-0 py-2 md:py-4">
         <h3 
-          className="text-4xl md:text-6xl leading-none break-all tracking-tight text-vintage-ink"
+          className={`text-4xl md:text-6xl leading-none break-all tracking-tight text-vintage-ink transition-opacity duration-200 ${readyClass}`}
           style={{ 
             fontFamily: `"${font.name}-preview-${primaryIdx}"`,
             transform: 'translateY(0.05em)' 
@@ -170,7 +171,7 @@ const CharacterCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId
       {/* 4. Lowercase a-z */}
       <div className="w-full px-2 overflow-hidden bg-vintage-ink/2 flex items-center justify-center shrink-0">
         <h3 
-          className="text-3xl md:text-5xl leading-[1.6] break-all tracking-tight py-4 text-vintage-ink"
+          className={`text-3xl md:text-5xl leading-[1.6] break-all tracking-tight py-4 text-vintage-ink transition-opacity duration-200 ${readyClass}`}
           style={{ 
             fontFamily: `"${font.name}-preview-${primaryIdx}"`,
             fontVariantLigatures: "none" 
@@ -241,6 +242,7 @@ const Fonts: React.FC = () => {
   
   const navigate = useNavigate();
   const { openConfigurator } = useCart();
+  const [loadedPreviewFonts, setLoadedPreviewFonts] = useState<Record<string, boolean>>({});
   const fontsPerPage = 12;
 
   useEffect(() => { fetchData(); }, []);
@@ -258,7 +260,10 @@ const Fonts: React.FC = () => {
           ? primaryFile 
           : `/api/fonts-preview/${primaryFile}?subset=alphanumeric&v=s4_${version}`;
         const url = appendMetricProjectionParam(baseUrl, primaryFile);
-        loadProtectedFontFace(`${f.name}-preview-${pIdx}`, url);
+        const familyKey = `${f.name}-preview-${pIdx}`;
+        loadProtectedFontFace(familyKey, url)
+          .then(() => setLoadedPreviewFonts(prev => (prev[familyKey] ? prev : { ...prev, [familyKey]: true })))
+          .catch(() => setLoadedPreviewFonts(prev => (prev[familyKey] ? prev : { ...prev, [familyKey]: true })));
       });
     }
   }, [fonts]);
@@ -403,6 +408,7 @@ const Fonts: React.FC = () => {
               >
                 {currentFonts.map((font) => {
                   const promo = getActivePromo(font.id);
+                  const primaryIdx = font.metadata?.primary_font_index || 0;
                   const props = {
                     key: font.id,
                     font,
@@ -411,7 +417,8 @@ const Fonts: React.FC = () => {
                     onView: () => navigate(`/font/${getFontSlug(font)}`),
                     affiliateCode,
                     copiedFontId,
-                    onCopyAffiliate: handleCopyAffiliate
+                    onCopyAffiliate: handleCopyAffiliate,
+                    isFontReady: !!loadedPreviewFonts[`${font.name}-preview-${primaryIdx}`]
                   };
                   return viewMode === 'thumbnail' ? <ThumbnailCard {...props} /> : <CharacterCard {...props} />;
                 })}

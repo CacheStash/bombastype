@@ -32,6 +32,7 @@ const FontCard = ({
   onAdd,
   primaryIndex = 0,
   primaryFile,
+  isFontReady = false,
   affiliateCode,
   isCopied,
   onCopyAffiliate
@@ -42,6 +43,7 @@ const FontCard = ({
   onAdd: () => void,
   primaryIndex?: number,
   primaryFile?: string,
+  isFontReady?: boolean,
   affiliateCode?: string | null,
   isCopied?: boolean,
   onCopyAffiliate?: () => void
@@ -61,7 +63,7 @@ const FontCard = ({
     {/* 2. Character Previews */}
     <div className="w-full px-2 overflow-hidden bg-vintage-ink/1 shrink-0">
       <h3 
-        className="text-4xl md:text-6xl leading-[1.6] break-all tracking-tight py-6"
+        className={`text-4xl md:text-6xl leading-[1.6] break-all tracking-tight py-6 transition-opacity duration-200 ${isFontReady ? 'opacity-100' : 'opacity-0'}`}
         style={{ fontFamily: `"${fontName}-preview-${primaryIndex}"`, fontVariantLigatures: "none" }} 
       >
         {projectDisplayText('ABCDEFGHIJKLMNOPQRSTUVWXYZ', primaryFile)}
@@ -72,7 +74,7 @@ const FontCard = ({
     
     <div className="w-full px-2 overflow-hidden bg-vintage-ink/1 flex items-center justify-center shrink-0 py-2 md:py-4">
       <h3 
-        className="text-4xl md:text-6xl leading-none break-all tracking-tight text-vintage-ink"
+        className={`text-4xl md:text-6xl leading-none break-all tracking-tight text-vintage-ink transition-opacity duration-200 ${isFontReady ? 'opacity-100' : 'opacity-0'}`}
         style={{ fontFamily: `"${fontName}-preview-${primaryIndex}"`, transform: 'translateY(0.05em)' }}
       >
         {projectDisplayText('0123456789', primaryFile)}
@@ -83,7 +85,7 @@ const FontCard = ({
 
     <div className="w-full px-2 overflow-hidden bg-vintage-ink/2 flex items-center justify-center shrink-0">
       <h3 
-        className="text-3xl md:text-5xl leading-[1.6] break-all tracking-tight py-4 text-vintage-ink"
+        className={`text-3xl md:text-5xl leading-[1.6] break-all tracking-tight py-4 text-vintage-ink transition-opacity duration-200 ${isFontReady ? 'opacity-100' : 'opacity-0'}`}
         style={{ fontFamily: `"${fontName}-preview-${primaryIndex}"`, fontVariantLigatures: "none" }} 
       >
         {projectDisplayText('abcdefghijklmnopqrstuvwxyz', primaryFile)}
@@ -190,6 +192,8 @@ export default function Home() {
     fetchData();
   }, []);
 
+  const [loadedPreviewFonts, setLoadedPreviewFonts] = useState<Record<string, boolean>>({});
+
   // Protected Font Face Registration untuk Recent Fonts (Subset Alphanumeric & Isolated Font Family)
   useEffect(() => {
     if (recentFonts.length === 0) return;
@@ -200,7 +204,10 @@ export default function Home() {
       const version = new Date(f.updated_at || f.created_at || Date.now()).getTime();
       const baseUrl = file.startsWith('http') || file.startsWith('/') ? file : `/api/fonts-preview/${file}?subset=alphanumeric&v=s4_${version}`;
       const url = appendMetricProjectionParam(baseUrl, file);
-      loadProtectedFontFace(`${f.name}-preview-${pIdx}`, url);
+      const familyKey = `${f.name}-preview-${pIdx}`;
+      loadProtectedFontFace(familyKey, url)
+        .then(() => setLoadedPreviewFonts(prev => (prev[familyKey] ? prev : { ...prev, [familyKey]: true })))
+        .catch(() => setLoadedPreviewFonts(prev => (prev[familyKey] ? prev : { ...prev, [familyKey]: true })));
     });
   }, [recentFonts]);
 
@@ -571,6 +578,7 @@ export default function Home() {
               price={font.price} 
               primaryIndex={font.metadata?.primary_font_index || 0}
               primaryFile={Array.isArray(font.font_files) ? font.font_files[font.metadata?.primary_font_index || 0] : font.file_url}
+              isFontReady={!!loadedPreviewFonts[`${font.name}-preview-${font.metadata?.primary_font_index || 0}`]}
               onAdd={() => openConfigurator({ ...font, trialFileUrl: font.trial_file_url })}
               onClick={() => navigate(`/font/${getFontSlug(font)}`)}
               affiliateCode={affiliateCode}
