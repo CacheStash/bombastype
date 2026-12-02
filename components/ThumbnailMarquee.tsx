@@ -27,6 +27,7 @@ export const ThumbnailMarquee: React.FC<ThumbnailMarqueeProps> = ({
 }) => {
   const validImages = Array.isArray(images) ? images.filter(Boolean) : [];
   const [hasHovered, setHasHovered] = useState(false);
+  const [minCoverHeight, setMinCoverHeight] = useState<number>(0);
   const trackRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const offsetRef = useRef(0);
@@ -35,6 +36,21 @@ export const ThumbnailMarquee: React.FC<ThumbnailMarqueeProps> = ({
   const lastTimeRef = useRef<number | null>(null);
 
   isHoveredRef.current = isHovered;
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const syncHeight = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) setMinCoverHeight(h + 1);
+    };
+    syncHeight();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(syncHeight);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+  }, []);
 
   useEffect(() => {
     if (isHovered && !hasHovered) {
@@ -140,14 +156,22 @@ export const ThumbnailMarquee: React.FC<ThumbnailMarqueeProps> = ({
             validImages.map((img, idx) => (
               <div
                 key={`${copyIdx}-${idx}`}
-                className="w-full shrink-0 overflow-hidden border-b border-vintage-ink/20"
+                className={`w-full shrink-0 overflow-hidden ${
+                  copyIdx > 0 || idx > 0 ? 'border-t border-vintage-ink/20' : ''
+                }`}
+                style={idx === 0 && minCoverHeight ? { minHeight: `${minCoverHeight}px` } : undefined}
               >
                 <img
                   src={resolveUrl(img) || ''}
                   alt={`${alt} preview ${idx + 1}`}
                   loading={idx === 0 ? 'eager' : 'lazy'}
                   decoding="async"
-                  className="w-full h-auto block"
+                  className={
+                    idx === 0
+                      ? 'w-full h-auto block object-cover object-top'
+                      : 'w-full h-auto block'
+                  }
+                  style={idx === 0 && minCoverHeight ? { minHeight: `${minCoverHeight}px` } : undefined}
                 />
               </div>
             ))
