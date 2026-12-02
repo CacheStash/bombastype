@@ -20,9 +20,9 @@
 }
 
 @layer base {
-  /* Default subtle archival hairline without !important so utility opacity/semantic borders work naturally */
+  /* RESET GLOBAL: Konsisten menggunakan warna tinta solid seperti garis separator navbar */
   *, ::after, ::before, ::backdrop, ::file-selector-button {
-    border-color: rgba(44, 36, 26, 0.16);
+    border-color: var(--color-vintage-ink) !important;
   }
 
   body {
@@ -42,26 +42,26 @@
 @layer components {
   /* Navbar & Shared Borders */
   nav.border-y, nav.border-b {
-    border-color: rgba(44, 36, 26, 0.2);
+    border-color: var(--color-vintage-ink) !important;
   }
 
-  /* Ornate & Card: Quiet 1px hairline */
+  /* Ornate & Card: Solid 1px konsisten dengan Navbar */
   .ornate-border {
-    border: 1px solid rgba(44, 36, 26, 0.22);
-    background-color: var(--color-vintage-paper);
+    border: 1px solid var(--color-vintage-ink) !important;
+    background-color: var(--color-vintage-paper) !important;
     @apply p-6 md:p-12 lg:p-20 relative flex flex-col;
   }
 
   .vintage-card {
-    border: 1px solid rgba(44, 36, 26, 0.18);
-    background-color: rgba(255, 255, 255, 0.35);
+    border: 1px solid var(--color-vintage-ink) !important;
+    background-color: rgba(255, 255, 255, 0.05);
     @apply p-6;
     transition: border-color 160ms var(--ease-unslop), background-color 160ms var(--ease-unslop);
     box-shadow: none !important;
   }
 
   .vintage-card:hover {
-    border-color: rgba(44, 36, 26, 0.38);
+    border-color: var(--color-vintage-accent) !important;
   }
 
   /* Buttons */
@@ -72,7 +72,7 @@
     letter-spacing: 0.1em;
     background-color: transparent;
     color: var(--color-vintage-ink);
-    border: 1px solid var(--color-vintage-ink);
+    border: 1px solid var(--color-vintage-ink) !important;
     transition: background-color 160ms var(--ease-unslop), color 160ms var(--ease-unslop), border-color 160ms var(--ease-unslop), transform 120ms var(--ease-unslop);
   }
 
@@ -300,7 +300,7 @@
   .admin-order-action-btn {
     background-color: var(--color-vintage-paper) !important;
     color: var(--color-vintage-ink) !important;
-    border: 1px solid rgba(44, 36, 26, 0.35) !important;
+    border: 1px solid var(--color-vintage-ink) !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
