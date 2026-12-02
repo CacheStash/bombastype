@@ -20,7 +20,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
-import { loadProtectedFontFace } from '../utils/secureFontLoader';
+import { loadProtectedFontFace, appendMetricProjectionParam, projectDisplayText } from '../utils/secureFontLoader';
 import { setCachedFonts, setCachedPromos, getFontSlug } from '../utils/fontCache';
 
 // --- HELPERS & CONSTANTS ---
@@ -116,6 +116,8 @@ const ThumbnailCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId
 // --- COMPONENT: CHARACTER CARD (4x3 Style / Text View) ---
 const CharacterCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId, onCopyAffiliate }: any) => {
   const primaryIdx = font.metadata?.primary_font_index || 0;
+  const files = Array.isArray(font.font_files) ? font.font_files : [font.file_url];
+  const primaryFile = files[primaryIdx] || files[0];
   const basePrice = font.price || 25;
   const displayPrice = promo ? (basePrice * (1 - (promo.discount_percent / 100))).toFixed(0) : basePrice;
 
@@ -144,7 +146,7 @@ const CharacterCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId
             fontVariantLigatures: "none" 
           }} 
         >
-          ABCDEFGHIJKLMNOPQRSTUVWXYZ
+          {projectDisplayText('ABCDEFGHIJKLMNOPQRSTUVWXYZ', primaryFile)}
         </h3>
       </div>
       
@@ -159,7 +161,7 @@ const CharacterCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId
             transform: 'translateY(0.05em)' 
           }} 
         >
-          0123456789
+          {projectDisplayText('0123456789', primaryFile)}
         </h3>
       </div>
 
@@ -174,7 +176,7 @@ const CharacterCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId
             fontVariantLigatures: "none" 
           }} 
         >
-          abcdefghijklmnopqrstuvwxyz
+          {projectDisplayText('abcdefghijklmnopqrstuvwxyz', primaryFile)}
         </h3>
       </div>
 
@@ -252,9 +254,10 @@ const Fonts: React.FC = () => {
         const primaryFile = files[pIdx] || files[0];
         if (!primaryFile) return;
         const version = new Date(f.updated_at || f.created_at || Date.now()).getTime();
-        const url = primaryFile.startsWith('http') || primaryFile.startsWith('/') 
+        const baseUrl = primaryFile.startsWith('http') || primaryFile.startsWith('/') 
           ? primaryFile 
           : `/api/fonts-preview/${primaryFile}?subset=alphanumeric&v=s4_${version}`;
+        const url = appendMetricProjectionParam(baseUrl, primaryFile);
         loadProtectedFontFace(`${f.name}-preview-${pIdx}`, url);
       });
     }

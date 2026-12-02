@@ -408,6 +408,318 @@ function findSfntTable(view, tagU32) {
   return null;
 }
 
+// --- SFNT CMAP PUA PROJECTION (Pure DataView, <5ms, 100% GSUB/GPOS/fvar/gvar intact) ---
+const CMAP_METRIC_START = 0x21;
+const CMAP_METRIC_COUNT = 94;
+const CMAP_PLANE_ORIGIN = 0xF100;
+const CMAP_KEY_SALT = '::sqbt_m26';
+
+function buildCmapPermutation(fontKey) {
+  const key = `${fontKey}${CMAP_KEY_SALT}`;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  let s = h || 0x12345678;
+  const nextRand = () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const perm = new Uint8Array(CMAP_METRIC_COUNT);
+  for (let i = 0; i < CMAP_METRIC_COUNT; i++) perm[i] = i;
+  for (let i = CMAP_METRIC_COUNT - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    const tmp = perm[i];
+    perm[i] = perm[j];
+    perm[j] = tmp;
+  }
+  return perm;
+}
+
+function parseCmapSubtable(view, cmapOffset, subtableRelOffset) {
+  const off = cmapOffset + subtableRelOffset;
+  if (off + 4 > view.byteLength) return null;
+  const format = view.getUint16(off);
+  const map = new Map();
+
+  if (format === 12) {
+    if (off + 16 > view.byteLength) return null;
+    const numGroups = view.getUint32(off + 12);
+    for (let i = 0; i < numGroups; i++) {
+      const gOff = off + 16 + i * 12;
+      if (gOff + 12 > view.byteLength) break;
+      const startCp = view.getUint32(gOff);
+      const endCp = view.getUint32(gOff + 4);
+      const startGid = view.getUint32(gOff + 8);
+      const count = Math.min(endCp - startCp + 1, 65536);
+      for (let k = 0; k < count; k++) {
+        const gid = startGid + k;
+        if (gid > 0 && gid < 65536) map.set(startCp + k, gid);
+      }
+    }
+    return map;
+  }
+
+  if (format === 4) {
+    if (off + 14 > view.byteLength) return null;
+    const segCountX2 = view.getUint16(off + 6);
+    const segCount = segCountX2 >>> 1;
+    const endCodesOff = off + 14;
+    const startCodesOff = endCodesOff + segCountX2 + 2;
+    const idDeltasOff = startCodesOff + segCountX2;
+    const idRangeOffsOff = idDeltasOff + segCountX2;
+    if (idRangeOffsOff + segCountX2 > view.byteLength) return null;
+
+    for (let i = 0; i < segCount; i++) {
+      const endCode = view.getUint16(endCodesOff + i * 2);
+      const startCode = view.getUint16(startCodesOff + i * 2);
+      if (startCode === 0xFFFF && endCode === 0xFFFF) break;
+      const idDelta = view.getInt16(idDeltasOff + i * 2);
+      const idRangeOffset = view.getUint16(idRangeOffsOff + i * 2);
+      const rangePos = idRangeOffsOff + i * 2;
+
+      for (let cp = startCode; cp <= endCode; cp++) {
+        let gid = 0;
+        if (idRangeOffset === 0) {
+          gid = (cp + idDelta) & 0xFFFF;
+        } else {
+          const gidPos = rangePos + idRangeOffset + (cp - startCode) * 2;
+          if (gidPos + 2 <= view.byteLength) {
+            const raw = view.getUint16(gidPos);
+            gid = raw !== 0 ? ((raw + idDelta) & 0xFFFF) : 0;
+          }
+        }
+        if (gid !== 0) map.set(cp, gid);
+      }
+    }
+    return map;
+  }
+  return null;
+}
+
+function buildCmapFormat4(bmpEntries) {
+  const segments = [];
+  for (let i = 0; i < bmpEntries.length; i++) {
+    const [cp, gid] = bmpEntries[i];
+    if (cp >= 0xFFFF) continue;
+    const last = segments[segments.length - 1];
+    if (last && cp === last.end + 1 && gid === last.startGid + (cp - last.start)) {
+      last.end = cp;
+    } else {
+      segments.push({ start: cp, end: cp, startGid: gid });
+    }
+  }
+  segments.push({ start: 0xFFFF, end: 0xFFFF, startGid: 0, isSentinel: true });
+
+  const segCount = segments.length;
+  const segCountX2 = segCount * 2;
+  const length = 16 + segCount * 8;
+  if (length > 65535) return null;
+
+  const entrySelector = Math.floor(Math.log2(segCount));
+  const searchRange = 2 * (1 << entrySelector);
+  const rangeShift = segCountX2 - searchRange;
+
+  const buf = new Uint8Array(length);
+  const dv = new DataView(buf.buffer);
+  dv.setUint16(0, 4);
+  dv.setUint16(2, length);
+  dv.setUint16(4, 0);
+  dv.setUint16(6, segCountX2);
+  dv.setUint16(8, searchRange);
+  dv.setUint16(10, entrySelector);
+  dv.setUint16(12, rangeShift);
+
+  const endOff = 14;
+  const startOff = endOff + segCountX2 + 2;
+  const deltaOff = startOff + segCountX2;
+  const rangeOff = deltaOff + segCountX2;
+
+  for (let i = 0; i < segCount; i++) {
+    const seg = segments[i];
+    dv.setUint16(endOff + i * 2, seg.end);
+    dv.setUint16(startOff + i * 2, seg.start);
+    const delta = seg.isSentinel ? 1 : ((seg.startGid - seg.start) & 0xFFFF);
+    dv.setUint16(deltaOff + i * 2, delta);
+    dv.setUint16(rangeOff + i * 2, 0);
+  }
+  return buf;
+}
+
+function buildCmapFormat12(allEntries) {
+  const groups = [];
+  for (let i = 0; i < allEntries.length; i++) {
+    const [cp, gid] = allEntries[i];
+    const last = groups[groups.length - 1];
+    if (last && cp === last.end + 1 && gid === last.startGid + (cp - last.start)) {
+      last.end = cp;
+    } else {
+      groups.push({ start: cp, end: cp, startGid: gid });
+    }
+  }
+  const length = 16 + groups.length * 12;
+  const buf = new Uint8Array(length);
+  const dv = new DataView(buf.buffer);
+  dv.setUint16(0, 12);
+  dv.setUint16(2, 0);
+  dv.setUint32(4, length);
+  dv.setUint32(8, 0);
+  dv.setUint32(12, groups.length);
+  for (let i = 0; i < groups.length; i++) {
+    const g = groups[i];
+    const o = 16 + i * 12;
+    dv.setUint32(o, g.start);
+    dv.setUint32(o + 4, g.end);
+    dv.setUint32(o + 8, g.startGid);
+  }
+  return buf;
+}
+
+function remapFontCmapBuffer(fontBuffer, fontKey) {
+  try {
+    const bytes = new Uint8Array(fontBuffer);
+    if (bytes.length < 64) return fontBuffer;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const sfntVersion = view.getUint32(0);
+    const isOTF = sfntVersion === 0x4F54544F;
+    const isTTF = sfntVersion === 0x00010000 || sfntVersion === 0x74727565;
+    if (!isOTF && !isTTF) return fontBuffer;
+
+    const numTables = view.getUint16(4);
+    const tables = [];
+    let cmapInfo = null;
+
+    for (let i = 0; i < numTables; i++) {
+      const dir = 12 + i * 16;
+      const tag = view.getUint32(dir);
+      const offset = view.getUint32(dir + 8);
+      const length = view.getUint32(dir + 12);
+      if (offset + length > bytes.length) return fontBuffer;
+      const entry = { tag, data: bytes.subarray(offset, offset + length) };
+      tables.push(entry);
+      if (tag === 0x636D6170) cmapInfo = { offset, length, entry };
+    }
+    if (!cmapInfo) return fontBuffer;
+
+    const cmapNumTables = view.getUint16(cmapInfo.offset + 2);
+    let bestFormat12 = -1;
+    let bestFormat4 = -1;
+    for (let i = 0; i < cmapNumTables; i++) {
+      const recOff = cmapInfo.offset + 4 + i * 8;
+      if (recOff + 8 > bytes.length) break;
+      const pid = view.getUint16(recOff);
+      const eid = view.getUint16(recOff + 2);
+      const subRel = view.getUint32(recOff + 4);
+      if (cmapInfo.offset + subRel + 2 > bytes.length) continue;
+      const fmt = view.getUint16(cmapInfo.offset + subRel);
+      if (fmt === 12 && (pid === 3 || pid === 0)) bestFormat12 = subRel;
+      if (fmt === 4 && ((pid === 3 && eid === 1) || (pid === 0 && eid === 3) || bestFormat4 === -1)) {
+        bestFormat4 = subRel;
+      }
+    }
+
+    const origMap = bestFormat12 !== -1
+      ? parseCmapSubtable(view, cmapInfo.offset, bestFormat12)
+      : (bestFormat4 !== -1 ? parseCmapSubtable(view, cmapInfo.offset, bestFormat4) : null);
+
+    if (!origMap || origMap.size === 0) return fontBuffer;
+
+    const perm = buildCmapPermutation(fontKey);
+    const newMap = new Map();
+    let hasNonBmp = false;
+
+    for (const [cp, gid] of origMap.entries()) {
+      if (cp >= CMAP_METRIC_START && cp < CMAP_METRIC_START + CMAP_METRIC_COUNT) {
+        newMap.set(CMAP_PLANE_ORIGIN + perm[cp - CMAP_METRIC_START], gid);
+      } else if (cp >= CMAP_PLANE_ORIGIN && cp < CMAP_PLANE_ORIGIN + CMAP_METRIC_COUNT) {
+        continue;
+      } else {
+        newMap.set(cp, gid);
+        if (cp > 0xFFFF) hasNonBmp = true;
+      }
+    }
+
+    const allEntries = Array.from(newMap.entries()).sort((a, b) => a[0] - b[0]);
+    const bmpEntries = allEntries.filter(([cp]) => cp <= 0xFFFF);
+
+    const f4 = buildCmapFormat4(bmpEntries);
+    if (!f4) return fontBuffer;
+    const f12 = hasNonBmp ? buildCmapFormat12(allEntries) : null;
+
+    const records = f12
+      ? [
+          { pid: 0, eid: 3, target: 'f4' },
+          { pid: 0, eid: 4, target: 'f12' },
+          { pid: 3, eid: 1, target: 'f4' },
+          { pid: 3, eid: 10, target: 'f12' }
+        ]
+      : [
+          { pid: 0, eid: 3, target: 'f4' },
+          { pid: 3, eid: 1, target: 'f4' }
+        ];
+
+    const headerSize = 4 + records.length * 8;
+    const f4Offset = headerSize;
+    const f12Offset = f12 ? ((f4Offset + f4.length + 3) & ~3) : 0;
+    const newCmapLen = f12 ? (f12Offset + f12.length) : (f4Offset + f4.length);
+    const newCmap = new Uint8Array(newCmapLen);
+    const cdv = new DataView(newCmap.buffer);
+    cdv.setUint16(0, 0);
+    cdv.setUint16(2, records.length);
+    for (let i = 0; i < records.length; i++) {
+      const r = records[i];
+      const o = 4 + i * 8;
+      cdv.setUint16(o, r.pid);
+      cdv.setUint16(o + 2, r.eid);
+      cdv.setUint32(o + 4, r.target === 'f4' ? f4Offset : f12Offset);
+    }
+    newCmap.set(f4, f4Offset);
+    if (f12) newCmap.set(f12, f12Offset);
+
+    cmapInfo.entry.data = newCmap;
+
+    const dirSize = 12 + tables.length * 16;
+    let totalSize = (dirSize + 3) & ~3;
+    for (const t of tables) totalSize += (t.data.length + 3) & ~3;
+
+    const out = new Uint8Array(totalSize);
+    const odv = new DataView(out.buffer);
+    out.set(bytes.subarray(0, 12), 0);
+
+    let writeOffset = (dirSize + 3) & ~3;
+    let headWriteOffset = -1;
+
+    for (let i = 0; i < tables.length; i++) {
+      const t = tables[i];
+      const dir = 12 + i * 16;
+      out.set(t.data, writeOffset);
+      if (t.tag === 0x68656164) {
+        headWriteOffset = writeOffset;
+        odv.setUint32(headWriteOffset + 8, 0);
+      }
+      const cs = calculateTableChecksum(out, writeOffset, t.data.length);
+      odv.setUint32(dir, t.tag);
+      odv.setUint32(dir + 4, cs);
+      odv.setUint32(dir + 8, writeOffset);
+      odv.setUint32(dir + 12, t.data.length);
+      writeOffset += (t.data.length + 3) & ~3;
+    }
+
+    if (headWriteOffset !== -1) {
+      const totalCs = calculateTableChecksum(out, 0, out.length);
+      odv.setUint32(headWriteOffset + 8, (0xB1B0AFBA - totalCs) >>> 0);
+    }
+
+    return out.buffer;
+  } catch (err) {
+    console.error('remapFontCmapBuffer fallback:', err);
+    return fontBuffer;
+  }
+}
+
 // Cari posisi placeholder di tabel 'name' (UTF-16BE untuk platform 3, ASCII untuk platform 1).
 // Hasil: string "pos:wide,pos:wide" untuk disimpan di header cache. String kosong = tidak ada slot.
 function locateStampSlots(buffer) {
@@ -2027,6 +2339,9 @@ ${fontUrls}
             vendorUrl: `https://bombastype.com`,
             licenseUrl: `https://bombastype.com/licenses`
           });
+          if (url.searchParams.get('m') === '1') {
+            processedBody = remapFontCmapBuffer(processedBody, fontName);
+          }
           stampSlots = locateStampSlots(processedBody);
         }
         const finalBody = isRawRequested ? processedBody : maskFontBuffer(processedBody);

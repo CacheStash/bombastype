@@ -10,7 +10,7 @@ import { Plus, Eye, ChevronLeft, ChevronRight, Shuffle, DollarSign, Copy } from 
 import { supabase } from '../lib/supabase';
 import { useCart } from '../context/CartContext';
 import TypeTester from '../components/TypeTester';
-import { loadProtectedFontFace } from '../utils/secureFontLoader';
+import { loadProtectedFontFace, appendMetricProjectionParam, projectDisplayText } from '../utils/secureFontLoader';
 import { setCachedFonts, getFontSlug } from '../utils/fontCache';
 
 // --- SUB-COMPONENTS: STYLING ELEMENTS ---
@@ -31,6 +31,7 @@ const FontCard = ({
   onClick, 
   onAdd,
   primaryIndex = 0,
+  primaryFile,
   affiliateCode,
   isCopied,
   onCopyAffiliate
@@ -40,6 +41,7 @@ const FontCard = ({
   onClick: () => void, 
   onAdd: () => void,
   primaryIndex?: number,
+  primaryFile?: string,
   affiliateCode?: string | null,
   isCopied?: boolean,
   onCopyAffiliate?: () => void
@@ -62,7 +64,7 @@ const FontCard = ({
         className="text-4xl md:text-6xl leading-[1.6] break-all tracking-tight py-6"
         style={{ fontFamily: `"${fontName}-preview-${primaryIndex}"`, fontVariantLigatures: "none" }} 
       >
-        ABCDEFGHIJKLMNOPQRSTUVWXYZ
+        {projectDisplayText('ABCDEFGHIJKLMNOPQRSTUVWXYZ', primaryFile)}
       </h3>
     </div>
     
@@ -73,7 +75,7 @@ const FontCard = ({
         className="text-4xl md:text-6xl leading-none break-all tracking-tight text-vintage-ink"
         style={{ fontFamily: `"${fontName}-preview-${primaryIndex}"`, transform: 'translateY(0.05em)' }}
       >
-        0123456789
+        {projectDisplayText('0123456789', primaryFile)}
       </h3>
     </div>
 
@@ -84,7 +86,7 @@ const FontCard = ({
         className="text-3xl md:text-5xl leading-[1.6] break-all tracking-tight py-4 text-vintage-ink"
         style={{ fontFamily: `"${fontName}-preview-${primaryIndex}"`, fontVariantLigatures: "none" }} 
       >
-        abcdefghijklmnopqrstuvwxyz
+        {projectDisplayText('abcdefghijklmnopqrstuvwxyz', primaryFile)}
       </h3>
     </div>
 
@@ -196,7 +198,8 @@ export default function Home() {
       const file = Array.isArray(f.font_files) ? f.font_files[pIdx] : f.file_url;
       if (!file) return;
       const version = new Date(f.updated_at || f.created_at || Date.now()).getTime();
-      const url = file.startsWith('http') || file.startsWith('/') ? file : `/api/fonts-preview/${file}?subset=alphanumeric&v=s4_${version}`;
+      const baseUrl = file.startsWith('http') || file.startsWith('/') ? file : `/api/fonts-preview/${file}?subset=alphanumeric&v=s4_${version}`;
+      const url = appendMetricProjectionParam(baseUrl, file);
       loadProtectedFontFace(`${f.name}-preview-${pIdx}`, url);
     });
   }, [recentFonts]);
@@ -567,6 +570,7 @@ export default function Home() {
               fontName={font.name} 
               price={font.price} 
               primaryIndex={font.metadata?.primary_font_index || 0}
+              primaryFile={Array.isArray(font.font_files) ? font.font_files[font.metadata?.primary_font_index || 0] : font.file_url}
               onAdd={() => openConfigurator({ ...font, trialFileUrl: font.trial_file_url })}
               onClick={() => navigate(`/font/${getFontSlug(font)}`)}
               affiliateCode={affiliateCode}

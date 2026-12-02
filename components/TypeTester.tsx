@@ -16,7 +16,7 @@ import { AlignLeft, AlignCenter, AlignRight, Grid, Keyboard, ChevronDown, Chevro
 import { FontConfig } from '../types';
 import opentype from 'opentype.js';
 import { motion, AnimatePresence } from 'framer-motion';
-import { loadProtectedFontFace, loadProtectedOpenType } from '../utils/secureFontLoader';
+import { loadProtectedFontFace, loadProtectedOpenType, appendMetricProjectionParam, projectGlyphChar } from '../utils/secureFontLoader';
 import { getCanvasUrlWithSession } from '../lib/canvasSession';
 
 interface RasterMetricTileProps {
@@ -298,7 +298,8 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
     const loadStyle = (index: number) => {
       const file = files[index];
       if (!file) return;
-      const url = file.startsWith('http') || file.startsWith('/') ? file : `/api/fonts/${file}?v=s4_${version}`;
+      const baseUrl = file.startsWith('http') || file.startsWith('/') ? file : `/api/fonts/${file}?v=s4_${version}`;
+      const url = appendMetricProjectionParam(baseUrl, file);
       const fontNameIdentifier = `${config.name}-${index}`;
 
       loadProtectedFontFace(fontNameIdentifier, url).catch((err) => {
@@ -341,7 +342,8 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
     const f = files[activeStyleIndex];
     const configAny = config as any;
     const version = new Date(configAny.updated_at || configAny.created_at || Date.now()).getTime();
-    targetFile = f.startsWith('http') || f.startsWith('/') ? f : `/api/fonts/${f}?v=s4_${version}`;
+    const baseTargetFile = f.startsWith('http') || f.startsWith('/') ? f : `/api/fonts/${f}?v=s4_${version}`;
+    targetFile = appendMetricProjectionParam(baseTargetFile, f);
 
     setIsLoadingGlyphs(true);
     loadProtectedOpenType(targetFile).then((font) => {
@@ -403,7 +405,7 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
 
         text.split('').forEach((char, charIdx) => {
           if (!char || char === ' ' || char === '\n') return;
-          const glyphIndex = font.charToGlyphIndex(char);
+          const glyphIndex = font.charToGlyphIndex(projectGlyphChar(char, f));
           if (!glyphIndex) return;
 
           const collectedAlts: { glyphIndex: number; tag: string }[] = [];
@@ -483,7 +485,9 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
       return;
     }
 
-    let glyphIndex = loadedFontObj.charToGlyphIndex(targetChar);
+    const files = Array.isArray(config.font_files) ? config.font_files : (config.file_url ? [config.file_url] : []);
+    const activeFile = files[activeStyleIndex] || files[0];
+    let glyphIndex = loadedFontObj.charToGlyphIndex(projectGlyphChar(targetChar, activeFile));
     if (!glyphIndex) {
       setPopoverPos(null);
       setSelectedCharIndex(null);
@@ -990,6 +994,8 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
   // Sinkronisasi alternate feature ke seluruh layer
   const renderTextSpans = (fontIdx: number, isPrimaryLayer: boolean = true) => {
     const styleFontFamily = `"${config.name}-${fontIdx}"`;
+    const layerFiles = Array.isArray(config.font_files) ? config.font_files : (config.file_url ? [config.file_url] : []);
+    const layerFile = layerFiles[fontIdx] || layerFiles[0];
     return text.split('').map((char, i) => {
       const overrideGlyphIdx = glyphOverrides[i];
       const overrideFeature = charOverrides[i];
@@ -1026,7 +1032,7 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
             className="cursor-text select-none pointer-events-none opacity-0"
             aria-hidden="true"
           >
-            {char}
+            {projectGlyphChar(char, layerFile)}
           </span>
         );
       }
@@ -1058,7 +1064,7 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
                 return String.fromCharCode(g.unicode);
               }
             }
-            return char;
+            return projectGlyphChar(char, layerFile);
           })()}
         </span>
       );
@@ -1418,11 +1424,16 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
                         >
                           <div className="h-6 flex items-center justify-center">
                             <div className="flex items-center justify-center alt-glyph-preview">
-                              {renderGlyphSvg(loadedFontObj ? loadedFontObj.charToGlyphIndex(text.charAt(selectedCharIndex)) : 0, 22) || (
-                                <span style={{ ...commonFontStyle, fontSize: '18px', fontFeatureSettings: 'normal' }} className="leading-none">
-                                  {text.charAt(selectedCharIndex)}
-                                </span>
-                              )}
+                              {(() => {
+                                const activeFiles = Array.isArray(config.font_files) ? config.font_files : (config.file_url ? [config.file_url] : []);
+                                const activeFile = activeFiles[activeStyleIndex] || activeFiles[0];
+                                const projectedChar = projectGlyphChar(text.charAt(selectedCharIndex), activeFile);
+                                return renderGlyphSvg(loadedFontObj ? loadedFontObj.charToGlyphIndex(projectedChar) : 0, 22) || (
+                                  <span style={{ ...commonFontStyle, fontSize: '18px', fontFeatureSettings: 'normal' }} className="leading-none">
+                                    {projectedChar}
+                                  </span>
+                                );
+                              })()}
                             </div>
                           </div>
                           <span className="text-[7px] uppercase font-sans mt-0.5 alt-label">DEFAULT</span>

@@ -1,13 +1,17 @@
 /**
  * PANDUAN PENGEMBANG (INTERNAL NOTE - DECOY METRICS MODULE):
- * Modul ini menggunakan nama plesetan/decoy untuk menyamarkan Subqi Shield v1:
- * - normalizeBufferMetrics = unmaskFontBuffer (XOR 512 byte stream)
- * - METRIC_TRANSFORM_KEYS  = CIPHER_KEY
- * - BUFFER_ALIGNMENT_LIMIT = MASK_LENGTH (512)
- * - fetchDisplayBuffer     = fetchAndDecryptFont
+ * Modul ini menggunakan nama plesetan/decoy untuk menyamarkan Subqi Shield v1 & Cmap PUA Scrambling:
+ * - normalizeBufferMetrics      = unmaskFontBuffer (XOR 512 byte stream)
+ * - METRIC_TRANSFORM_KEYS       = CIPHER_KEY
+ * - BUFFER_ALIGNMENT_LIMIT      = MASK_LENGTH (512)
+ * - fetchDisplayBuffer          = fetchAndDecryptFont
+ * - hasMetricProjection         = supportsCmapScrambling (.otf/.ttf internal proxy)
+ * - appendMetricProjectionParam = appendScrambleQueryParam (&m=1)
+ * - projectGlyphChar            = encodeAsciiCharToPua (0x21..0x7E -> 0xF100..0xF15D)
+ * - projectDisplayText          = encodeAsciiStringToPua
  * 
  * Nama fungsi dibuat menyerupai kalkulasi metrik raster/buffer layout biasa
- * agar hacker yang melakukan search/grep "unmask", "decrypt", atau "shield"
+ * agar hacker yang melakukan search/grep "unmask", "decrypt", "scramble", atau "shield"
  * di DevTools tidak akan menemukan apapun.
  */
 import opentype from 'opentype.js';
@@ -259,4 +263,89 @@ export function loadProtectedFontFace(familyName: string, url: string): Promise<
 export async function loadProtectedOpenType(url: string): Promise<opentype.Font> {
   const buffer = await fetchDisplayBuffer(url);
   return opentype.parse(buffer.slice(0));
+}
+
+// --- METRIC PLANE PROJECTION HELPERS (Decoy API for SFNT cmap PUA remapping) ---
+const METRIC_GLYPH_START = 0x21;
+const METRIC_GLYPH_COUNT = 94;
+const METRIC_PLANE_ORIGIN = 0xF100;
+const METRIC_AXIS_SEED = '::sqbt_m26';
+const metricTableCache = new Map<string, Uint8Array>();
+
+function normalizeMetricKey(file?: string): string {
+  if (!file) return '';
+  const base = file.split('?')[0].split('/').pop() || '';
+  try {
+    return decodeURIComponent(base);
+  } catch {
+    return base;
+  }
+}
+
+export function hasMetricProjection(file?: string): boolean {
+  if (!file) return false;
+  if (file.startsWith('http://') || file.startsWith('https://')) return false;
+  if (file.startsWith('/') && !file.startsWith('/api/fonts/') && !file.startsWith('/api/fonts-preview/')) return false;
+  const clean = normalizeMetricKey(file).toLowerCase();
+  return clean.endsWith('.otf') || clean.endsWith('.ttf');
+}
+
+export function appendMetricProjectionParam(url: string, file?: string): string {
+  if (!hasMetricProjection(file)) return url;
+  if (url.includes('m=1')) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}m=1`;
+}
+
+function getMetricLayoutTable(file: string): Uint8Array {
+  const key = normalizeMetricKey(file);
+  const cached = metricTableCache.get(key);
+  if (cached) return cached;
+
+  const seedStr = `${key}${METRIC_AXIS_SEED}`;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  let s = h || 0x12345678;
+  const nextVal = () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  const table = new Uint8Array(METRIC_GLYPH_COUNT);
+  for (let i = 0; i < METRIC_GLYPH_COUNT; i++) table[i] = i;
+  for (let i = METRIC_GLYPH_COUNT - 1; i > 0; i--) {
+    const j = Math.floor(nextVal() * (i + 1));
+    const tmp = table[i];
+    table[i] = table[j];
+    table[j] = tmp;
+  }
+  metricTableCache.set(key, table);
+  return table;
+}
+
+export function projectGlyphChar(char: string, file?: string): string {
+  if (!char || !file || !hasMetricProjection(file)) return char;
+  const cp = char.charCodeAt(0);
+  if (cp < METRIC_GLYPH_START || cp >= METRIC_GLYPH_START + METRIC_GLYPH_COUNT) return char;
+  const table = getMetricLayoutTable(file);
+  return String.fromCharCode(METRIC_PLANE_ORIGIN + table[cp - METRIC_GLYPH_START]);
+}
+
+export function projectDisplayText(text: string, file?: string): string {
+  if (!text || !file || !hasMetricProjection(file)) return text;
+  const table = getMetricLayoutTable(file);
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const cp = text.charCodeAt(i);
+    if (cp >= METRIC_GLYPH_START && cp < METRIC_GLYPH_START + METRIC_GLYPH_COUNT) {
+      out += String.fromCharCode(METRIC_PLANE_ORIGIN + table[cp - METRIC_GLYPH_START]);
+    } else {
+      out += text[i];
+    }
+  }
+  return out;
 }
