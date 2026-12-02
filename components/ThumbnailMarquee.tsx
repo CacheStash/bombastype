@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 interface ThumbnailMarqueeProps {
   images: string[];
@@ -14,9 +14,10 @@ const defaultResolveUrl = (filename: string) => {
 };
 
 /**
- * Thumbnail preview container with hover-activated seamless horizontal marquee.
- * Shows the cover image statically when idle; on card hover, smoothly loops through
- * all preview images (tall images cropped to match the 3:2 thumbnail frame).
+ * Thumbnail preview container with hover-activated seamless marquee:
+ * - On hover: glides smoothly to the left through all preview images in an infinite loop.
+ * - On hover leave: smoothly rewinds back to the right to the primary cover image (x = 0),
+ *   so there is zero blink and every subsequent hover starts cleanly from the cover image.
  */
 export const ThumbnailMarquee: React.FC<ThumbnailMarqueeProps> = ({
   images,
@@ -26,6 +27,15 @@ export const ThumbnailMarquee: React.FC<ThumbnailMarqueeProps> = ({
 }) => {
   const validImages = Array.isArray(images) ? images.filter(Boolean) : [];
   const [hasHovered, setHasHovered] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const offsetRef = useRef(0);
+  const isHoveredRef = useRef(isHovered);
+  const rafRef = useRef<number | null>(null);
+  const lastTimeRef = useRef<number | null>(null);
+
+  const canMarquee = validImages.length > 1;
+  isHoveredRef.current = isHovered;
 
   useEffect(() => {
     if (isHovered && !hasHovered) {
@@ -33,55 +43,105 @@ export const ThumbnailMarquee: React.FC<ThumbnailMarqueeProps> = ({
     }
   }, [isHovered, hasHovered]);
 
+  useEffect(() => {
+    if (!canMarquee || !hasHovered) return;
+
+    const step = (now: number) => {
+      const track = trackRef.current;
+      const container = containerRef.current;
+      if (!track || !container) {
+        rafRef.current = null;
+        return;
+      }
+
+      const dt = lastTimeRef.current !== null ? Math.min(0.05, (now - lastTimeRef.current) / 1000) : 0;
+      lastTimeRef.current = now;
+
+      const loopWidth = track.scrollWidth / 2;
+      if (loopWidth <= 0) {
+        rafRef.current = requestAnimationFrame(step);
+        return;
+      }
+
+      const slideWidth = container.clientWidth || 320;
+      const speedPxPerSec = slideWidth / 3.2; // ~3.2s per slide
+
+      if (isHoveredRef.current) {
+        // Glide left continuously
+        offsetRef.current = (offsetRef.current + speedPxPerSec * dt) % loopWidth;
+        track.style.transform = `translate3d(${-offsetRef.current}px, 0, 0)`;
+        rafRef.current = requestAnimationFrame(step);
+      } else {
+        // Smoothly glide right back to the primary cover image (offset = 0)
+        if (offsetRef.current > 0.5) {
+          offsetRef.current *= Math.exp(-6.5 * dt);
+          if (offsetRef.current <= 0.5) {
+            offsetRef.current = 0;
+            track.style.transform = 'translate3d(0px, 0, 0)';
+            lastTimeRef.current = null;
+            rafRef.current = null;
+            return;
+          }
+          track.style.transform = `translate3d(${-offsetRef.current}px, 0, 0)`;
+          rafRef.current = requestAnimationFrame(step);
+        } else {
+          offsetRef.current = 0;
+          track.style.transform = 'translate3d(0px, 0, 0)';
+          lastTimeRef.current = null;
+          rafRef.current = null;
+        }
+      }
+    };
+
+    if (isHovered || offsetRef.current > 0) {
+      if (rafRef.current === null) {
+        lastTimeRef.current = null;
+        rafRef.current = requestAnimationFrame(step);
+      }
+    }
+
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [isHovered, canMarquee, hasHovered, validImages.length]);
+
   if (validImages.length === 0) return null;
 
-  const canMarquee = validImages.length > 1;
-  const durationSec = Math.max(8, validImages.length * 3.2);
-
   return (
-    <div className="relative w-full h-full overflow-hidden">
-      {/* Static cover image (shown when idle or when only 1 image exists) */}
-      <img
-        src={resolveUrl(validImages[0]) || ''}
-        alt={alt}
-        loading="lazy"
-        decoding="async"
-        className={`w-full h-full object-cover object-top transition-opacity duration-300 ${
-          canMarquee && isHovered ? 'opacity-0' : 'opacity-100'
-        }`}
-      />
-
-      {/* Hover-activated seamless marquee strip (lazy-mounted on first hover to save bandwidth) */}
-      {canMarquee && hasHovered && (
+    <div ref={containerRef} className="relative w-full h-full overflow-hidden">
+      {!canMarquee || !hasHovered ? (
+        <img
+          src={resolveUrl(validImages[0]) || ''}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          className="w-full h-full object-cover object-top"
+        />
+      ) : (
         <div
-          className={`absolute inset-0 overflow-hidden transition-opacity duration-300 ${
-            isHovered ? 'opacity-100' : 'opacity-0 pointer-events-none'
-          }`}
+          ref={trackRef}
+          className="flex h-full w-max will-change-transform"
+          style={{ transform: 'translate3d(0px, 0, 0)' }}
         >
-          <div
-            className="flex h-full w-max will-change-transform"
-            style={{
-              animation: `specimen-marquee ${durationSec}s linear infinite`,
-              animationPlayState: isHovered ? 'running' : 'paused'
-            }}
-          >
-            {[0, 1].map((copyIdx) =>
-              validImages.map((img, idx) => (
-                <div
-                  key={`${copyIdx}-${idx}`}
-                  className="h-full aspect-3/2 shrink-0 overflow-hidden border-r border-vintage-ink/20"
-                >
-                  <img
-                    src={resolveUrl(img) || ''}
-                    alt={`${alt} preview ${idx + 1}`}
-                    loading="eager"
-                    decoding="async"
-                    className="w-full h-full object-cover object-top"
-                  />
-                </div>
-              ))
-            )}
-          </div>
+          {[0, 1].map((copyIdx) =>
+            validImages.map((img, idx) => (
+              <div
+                key={`${copyIdx}-${idx}`}
+                className="h-full aspect-3/2 shrink-0 overflow-hidden border-r border-vintage-ink/20"
+              >
+                <img
+                  src={resolveUrl(img) || ''}
+                  alt={`${alt} preview ${idx + 1}`}
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  decoding="async"
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
+            ))
+          )}
         </div>
       )}
     </div>
