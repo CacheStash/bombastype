@@ -681,6 +681,18 @@ function remapFontCmapBuffer(fontBuffer, fontKey) {
 
     cmapInfo.entry.data = newCmap;
 
+    // Strip 'post' table to Format 3.0 (32-byte header, zero PostScript glyph name strings)
+    for (let i = 0; i < tables.length; i++) {
+      if (tables[i].tag === 0x706F7374 && tables[i].data.length >= 32) { // 'post'
+        const postV3 = new Uint8Array(32);
+        postV3.set(tables[i].data.subarray(0, 32), 0);
+        const pdv = new DataView(postV3.buffer);
+        pdv.setUint32(0, 0x00030000); // Format 3.0
+        tables[i].data = postV3;
+        break;
+      }
+    }
+
     const dirSize = 12 + tables.length * 16;
     let totalSize = (dirSize + 3) & ~3;
     for (const t of tables) totalSize += (t.data.length + 3) & ~3;
@@ -2274,7 +2286,7 @@ ${fontUrls}
 
         // 2. Cache Hit: Return cached binary with dynamic CORS & Vary: Origin
         // Cache-Control for client browser MUST be private no-store so browser disk cache NEVER stores the binary
-        if (cachedResponse && cachedResponse.headers.get('X-Font-Protection') === 'subqi-shield-v2') {
+        if (cachedResponse && cachedResponse.headers.get('X-Font-Protection') === 'subqi-shield-v3') {
           const headers = new Headers(cachedResponse.headers);
           headers.set('Access-Control-Allow-Origin', allowedOrigin);
           headers.set('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
@@ -2339,9 +2351,7 @@ ${fontUrls}
             vendorUrl: `https://bombastype.com`,
             licenseUrl: `https://bombastype.com/licenses`
           });
-          if (url.searchParams.get('m') === '1') {
-            processedBody = remapFontCmapBuffer(processedBody, fontName);
-          }
+          processedBody = remapFontCmapBuffer(processedBody, fontName);
           stampSlots = locateStampSlots(processedBody);
         }
         const finalBody = isRawRequested ? processedBody : maskFontBuffer(processedBody);
@@ -2354,7 +2364,7 @@ ${fontUrls}
         baseHeaders.set('Content-Disposition', 'inline');
         baseHeaders.set('X-Content-Type-Options', 'nosniff');
         baseHeaders.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
-        baseHeaders.set('X-Font-Protection', isRawRequested ? 'none' : 'subqi-shield-v2');
+        baseHeaders.set('X-Font-Protection', isRawRequested ? 'none' : 'subqi-shield-v3');
         if (stampSlots) baseHeaders.set('X-Stamp-Slots', stampSlots);
         baseHeaders.set('Cache-Control', 'public, s-maxage=31536000');
 
