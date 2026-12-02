@@ -14,9 +14,9 @@ const defaultResolveUrl = (filename: string) => {
 };
 
 /**
- * Thumbnail preview container with hover-activated seamless marquee:
- * - On hover: glides smoothly to the left through all preview images in an infinite loop.
- * - On hover leave: smoothly rewinds back to the right to the primary cover image (x = 0),
+ * Thumbnail preview container with hover-activated seamless vertical marquee:
+ * - On hover: glides smoothly upward through all stacked preview images (preserving full height of long specimen posters).
+ * - On hover leave: smoothly rewinds downward back to the primary cover image (y = 0),
  *   so there is zero blink and every subsequent hover starts cleanly from the cover image.
  */
 export const ThumbnailMarquee: React.FC<ThumbnailMarqueeProps> = ({
@@ -34,7 +34,6 @@ export const ThumbnailMarquee: React.FC<ThumbnailMarqueeProps> = ({
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number | null>(null);
 
-  const canMarquee = validImages.length > 1;
   isHoveredRef.current = isHovered;
 
   useEffect(() => {
@@ -44,7 +43,7 @@ export const ThumbnailMarquee: React.FC<ThumbnailMarqueeProps> = ({
   }, [isHovered, hasHovered]);
 
   useEffect(() => {
-    if (!canMarquee || !hasHovered) return;
+    if (validImages.length === 0 || !hasHovered) return;
 
     const step = (now: number) => {
       const track = trackRef.current;
@@ -57,36 +56,47 @@ export const ThumbnailMarquee: React.FC<ThumbnailMarqueeProps> = ({
       const dt = lastTimeRef.current !== null ? Math.min(0.05, (now - lastTimeRef.current) / 1000) : 0;
       lastTimeRef.current = now;
 
-      const loopWidth = track.scrollWidth / 2;
-      if (loopWidth <= 0) {
-        rafRef.current = requestAnimationFrame(step);
+      const containerHeight = container.clientHeight || 220;
+      const loopHeight = track.scrollHeight / 2;
+
+      // Wait until images have layout height; if single short image fits completely, stay still
+      if (loopHeight <= containerHeight + 2) {
+        if (offsetRef.current !== 0) {
+          offsetRef.current = 0;
+          track.style.transform = 'translate3d(0, 0px, 0)';
+        }
+        if (isHoveredRef.current) {
+          rafRef.current = requestAnimationFrame(step);
+        } else {
+          lastTimeRef.current = null;
+          rafRef.current = null;
+        }
         return;
       }
 
-      const slideWidth = container.clientWidth || 320;
-      const speedPxPerSec = slideWidth / 3.2; // ~3.2s per slide
+      const speedPxPerSec = containerHeight / 2.6; // Calm, readable vertical scroll (~2.6s per frame height)
 
       if (isHoveredRef.current) {
-        // Glide left continuously
-        offsetRef.current = (offsetRef.current + speedPxPerSec * dt) % loopWidth;
-        track.style.transform = `translate3d(${-offsetRef.current}px, 0, 0)`;
+        // Glide upward continuously
+        offsetRef.current = (offsetRef.current + speedPxPerSec * dt) % loopHeight;
+        track.style.transform = `translate3d(0, ${-offsetRef.current}px, 0)`;
         rafRef.current = requestAnimationFrame(step);
       } else {
-        // Smoothly glide right back to the primary cover image (offset = 0)
+        // Smoothly rewind downward back to the primary cover image (y = 0)
         if (offsetRef.current > 0.5) {
           offsetRef.current *= Math.exp(-6.5 * dt);
           if (offsetRef.current <= 0.5) {
             offsetRef.current = 0;
-            track.style.transform = 'translate3d(0px, 0, 0)';
+            track.style.transform = 'translate3d(0, 0px, 0)';
             lastTimeRef.current = null;
             rafRef.current = null;
             return;
           }
-          track.style.transform = `translate3d(${-offsetRef.current}px, 0, 0)`;
+          track.style.transform = `translate3d(0, ${-offsetRef.current}px, 0)`;
           rafRef.current = requestAnimationFrame(step);
         } else {
           offsetRef.current = 0;
-          track.style.transform = 'translate3d(0px, 0, 0)';
+          track.style.transform = 'translate3d(0, 0px, 0)';
           lastTimeRef.current = null;
           rafRef.current = null;
         }
@@ -106,13 +116,13 @@ export const ThumbnailMarquee: React.FC<ThumbnailMarqueeProps> = ({
         rafRef.current = null;
       }
     };
-  }, [isHovered, canMarquee, hasHovered, validImages.length]);
+  }, [isHovered, hasHovered, validImages.length]);
 
   if (validImages.length === 0) return null;
 
   return (
     <div ref={containerRef} className="relative w-full h-full overflow-hidden">
-      {!canMarquee || !hasHovered ? (
+      {!hasHovered ? (
         <img
           src={resolveUrl(validImages[0]) || ''}
           alt={alt}
@@ -123,21 +133,21 @@ export const ThumbnailMarquee: React.FC<ThumbnailMarqueeProps> = ({
       ) : (
         <div
           ref={trackRef}
-          className="flex h-full w-max will-change-transform"
-          style={{ transform: 'translate3d(0px, 0, 0)' }}
+          className="flex flex-col w-full will-change-transform"
+          style={{ transform: 'translate3d(0, 0px, 0)' }}
         >
           {[0, 1].map((copyIdx) =>
             validImages.map((img, idx) => (
               <div
                 key={`${copyIdx}-${idx}`}
-                className="h-full aspect-3/2 shrink-0 overflow-hidden border-r border-vintage-ink/20"
+                className="w-full shrink-0 overflow-hidden border-b border-vintage-ink/20"
               >
                 <img
                   src={resolveUrl(img) || ''}
                   alt={`${alt} preview ${idx + 1}`}
                   loading={idx === 0 ? 'eager' : 'lazy'}
                   decoding="async"
-                  className="w-full h-full object-cover object-top"
+                  className="w-full h-auto block"
                 />
               </div>
             ))
