@@ -22,6 +22,7 @@ import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { loadProtectedFontFace, appendMetricProjectionParam, projectDisplayText } from '../utils/secureFontLoader';
 import { SpecimenMarquee } from '../components/SpecimenMarquee';
+import { ThumbnailMarquee } from '../components/ThumbnailMarquee';
 import { setCachedFonts, setCachedPromos, getFontSlug } from '../utils/fontCache';
 
 // --- HELPERS & CONSTANTS ---
@@ -44,6 +45,7 @@ const SlantedSpacer = () => (
 
 // --- COMPONENT: THUMBNAIL CARD (3x4 Style) ---
 const ThumbnailCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId, onCopyAffiliate }: any) => {
+  const [isHovered, setIsHovered] = useState(false);
   const basePrice = font.price || 25;
   const displayPrice = promo ? (basePrice * (1 - (promo.discount_percent / 100))).toFixed(0) : basePrice;
 
@@ -55,23 +57,22 @@ const ThumbnailCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId
       exit={{ opacity: 0 }}
       className="vintage-card flex flex-col p-0 overflow-hidden h-full cursor-pointer group"
       onClick={onView}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
     >
       <div className="aspect-3/2 w-full bg-transparent border-b border-vintage-ink/15 relative overflow-hidden">
-        {font.preview_images?.[0] && (
-          <img 
-            src={resolvePreviewUrl(font.preview_images[0]) || ''} 
-            alt={font.name} 
-            loading="lazy"
-            decoding="async"
-            className="w-full h-full object-cover transition-opacity duration-200 group-hover:opacity-95" 
-          />
-        )}
-        <div className="absolute top-3 right-3 bg-vintage-paper/95 px-2.5 py-1 text-xs font-semibold tabular-nums border border-vintage-ink/20 flex items-center">
+        <ThumbnailMarquee
+          images={Array.isArray(font.preview_images) ? font.preview_images : []}
+          alt={font.name}
+          isHovered={isHovered}
+          resolveUrl={resolvePreviewUrl}
+        />
+        <div className="absolute top-3 right-3 bg-vintage-paper/95 px-2.5 py-1 text-xs font-semibold tabular-nums border border-vintage-ink/20 flex items-center z-10">
           <DollarSign size={11} strokeWidth={1.75} className="text-vintage-accent shrink-0 mr-0.5" />
           <span>{displayPrice}</span>
         </div>
         {promo && (
-          <div className="absolute top-3 left-3 bg-vintage-accent text-vintage-paper px-2 py-1 text-[10px] font-semibold uppercase tracking-normal tabular-nums">
+          <div className="absolute top-3 left-3 bg-vintage-accent text-vintage-paper px-2 py-1 text-[10px] font-semibold uppercase tracking-normal tabular-nums z-10">
             {promo.discount_percent}% off
           </div>
         )}

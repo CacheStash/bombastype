@@ -12,6 +12,7 @@ import { useCart } from '../context/CartContext';
 import TypeTester from '../components/TypeTester';
 import { loadProtectedFontFace, appendMetricProjectionParam, projectDisplayText } from '../utils/secureFontLoader';
 import { SpecimenMarquee } from '../components/SpecimenMarquee';
+import { ThumbnailMarquee } from '../components/ThumbnailMarquee';
 import { setCachedFonts, getFontSlug } from '../utils/fontCache';
 
 // --- SUB-COMPONENTS: STYLING ELEMENTS ---
@@ -194,6 +195,7 @@ export default function Home() {
   }, []);
 
   const [loadedPreviewFonts, setLoadedPreviewFonts] = useState<Record<string, boolean>>({});
+  const [hoveredFeaturedId, setHoveredFeaturedId] = useState<string | null>(null);
 
   // Protected Font Face Registration untuk Recent Fonts (Subset Alphanumeric & Isolated Font Family)
   useEffect(() => {
@@ -389,18 +391,16 @@ export default function Home() {
                 whileHover={{ scale: 1.02 }}
                 className="vintage-card flex flex-col p-0 overflow-hidden h-full cursor-pointer group/card"
                 onClick={() => navigate(`/font/${getFontSlug(font)}`)}
+                onMouseEnter={() => setHoveredFeaturedId(font.id)}
+                onMouseLeave={() => setHoveredFeaturedId((prev) => (prev === font.id ? null : prev))}
               >
                 <div className="aspect-3/2 w-full bg-vintage-ink/5 border-b border-vintage-ink relative overflow-hidden">
-                  {font.preview_images?.[0] && (
-                    <img 
-                      src={`/api/images/${font.preview_images[0]}`} 
-                      alt={font.name} 
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover/card:scale-105" 
-                    />
-                  )}
-                  <div className="absolute top-3 right-3 bg-vintage-paper/95 px-2.5 py-1 text-[12px] font-bold tracking-widest border border-vintage-ink flex items-center">
+                  <ThumbnailMarquee
+                    images={Array.isArray(font.preview_images) ? font.preview_images : []}
+                    alt={font.name}
+                    isHovered={hoveredFeaturedId === font.id}
+                  />
+                  <div className="absolute top-3 right-3 bg-vintage-paper/95 px-2.5 py-1 text-[12px] font-bold tracking-widest border border-vintage-ink flex items-center z-10">
                     <DollarSign size={11} strokeWidth={2.2} className="text-vintage-accent shrink-0 mr-0.5" />
                     <span>{font.price}</span>
                   </div>
