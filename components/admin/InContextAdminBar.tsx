@@ -26,7 +26,7 @@ export const InContextAdminBar: React.FC = () => {
     return (
       <button
         onClick={() => handleToggleCollapse(false)}
-        className="fixed bottom-4 left-4 md:bottom-8 md:left-8 z-[850] h-12 w-12 flex items-center justify-center bg-vintage-ink text-vintage-paper border border-vintage-paper/20 hover:bg-vintage-accent hover:text-white transition-all cursor-pointer shadow-lg group animate-in fade-in zoom-in-90 duration-200"
+        className="fixed bottom-20 left-4 md:bottom-24 md:left-8 z-[850] h-12 w-12 flex items-center justify-center bg-vintage-ink text-vintage-paper border border-vintage-paper/20 hover:bg-vintage-accent hover:text-white transition-all cursor-pointer shadow-lg group animate-in fade-in zoom-in-90 duration-200"
         title="Expand Admin Controls"
         aria-label="Expand Admin Controls"
       >
@@ -38,7 +38,7 @@ export const InContextAdminBar: React.FC = () => {
 
   // Expanded In-Context Admin Bar
   return (
-    <div className="fixed bottom-4 left-4 md:bottom-8 md:left-8 z-[850] h-12 flex items-center gap-3 bg-vintage-ink text-vintage-paper border border-vintage-paper/20 px-4 text-xs font-serif animate-in fade-in slide-in-from-left-3 duration-300 shadow-2xl backdrop-blur-md">
+    <div className="fixed bottom-20 left-4 md:bottom-24 md:left-8 z-[850] h-12 flex items-center gap-3 bg-vintage-ink text-vintage-paper border border-vintage-paper/20 px-4 text-xs font-serif animate-in fade-in slide-in-from-left-3 duration-300 shadow-2xl backdrop-blur-md">
       <div className="flex items-center gap-2 pr-3 border-r border-vintage-paper/20 h-5">
         <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
         <span className="font-bold uppercase tracking-wider text-[10px] text-vintage-accent font-sans">
