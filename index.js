@@ -2895,9 +2895,11 @@ ${fontUrls}
 
         // Server-Side PayPal Capture Verification for Paid Orders
         let verifiedCapture = null;
+        let isSandboxOrder = false;
         if (!isTrialOrder) {
           const paypalOrderId = metadata?.paypal_order_id;
           const isSandbox = await getPaypalSandboxMode(supabaseUrl, serviceRoleKey, env);
+          isSandboxOrder = !!isSandbox;
 
           if (paypalOrderId) {
             verifiedCapture = await verifyPaypalOrderCapture(paypalOrderId, null, env, isSandbox);
@@ -2997,6 +2999,7 @@ ${fontUrls}
         
         const orderCouponCode = metadata?.coupon_code || null;
         const orderAffiliateRef = metadata?.affiliate_ref || null;
+        const orderTrafficSource = metadata?.traffic_source || null;
         const orderAttributionType = orderCouponCode ? 'coupon' : (orderAffiliateRef ? 'referral_link' : null);
 
         if (items.length > 0) {
@@ -3012,6 +3015,8 @@ ${fontUrls}
               price_at_purchase: item.price,
               coupon_code: orderCouponCode,
               affiliate_ref: orderAffiliateRef,
+              traffic_source: orderTrafficSource,
+              is_sandbox: isSandboxOrder,
               attribution_type: orderAttributionType
             } 
           }));
@@ -3035,6 +3040,8 @@ ${fontUrls}
               price_at_purchase: amount || 0,
               coupon_code: orderCouponCode,
               affiliate_ref: orderAffiliateRef,
+              traffic_source: orderTrafficSource,
+              is_sandbox: isSandboxOrder,
               attribution_type: orderAttributionType
             }
           }];

@@ -29,6 +29,7 @@ export type ConfiguratorEvent =
   | { type: 'SWITCH_MODE'; mode: LicenseModeType }
   | { type: 'TOGGLE_USAGE'; usage: string }
   | { type: 'SET_TIER'; usage: string; tier: string }
+  | { type: 'APPLY_PRESET'; usages: string[]; tiers: Record<string, string> }
   | { type: 'SET_DISCOUNT'; percent: number }
   | { type: 'START_ADD' }
   | { type: 'FINISH_ADD' }
@@ -103,6 +104,19 @@ export function configuratorReducer(
           ...state.selectedTiers,
           [event.usage]: event.tier
         }
+      };
+    }
+
+    case 'APPLY_PRESET': {
+      return {
+        ...state,
+        mode: 'commercial',
+        selectedUsages: [...event.usages],
+        selectedTiers: {
+          ...state.selectedTiers,
+          ...event.tiers
+        },
+        status: 'idle'
       };
     }
 

@@ -24,6 +24,8 @@ interface OrderData {
     price_at_purchase?: number;
     traffic_source?: string;
     affiliate_ref?: string | null;
+    is_sandbox?: boolean;
+    paypal_mode?: string;
   };
 }
 
@@ -80,6 +82,43 @@ const Statistics: React.FC = () => {
   const [customEnd, setCustomEnd] = useState('');
   const [fontFilter, setFontFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [excludeSandbox, setExcludeSandbox] = useState(true);
+  const [excludedEmailsInput, setExcludedEmailsInput] = useState(() => {
+    try { return localStorage.getItem('bt_stats_excluded_emails') || ''; } catch { return ''; }
+  });
+
+  const handleExcludedEmailsChange = (val: string) => {
+    setExcludedEmailsInput(val);
+    try { localStorage.setItem('bt_stats_excluded_emails', val); } catch (_) {}
+  };
+
+  const { filteredSalesData, excludedSandboxCount } = useMemo(() => {
+    if (!excludeSandbox) return { filteredSalesData: salesData, excludedSandboxCount: 0 };
+    const customExcluded = excludedEmailsInput
+      .split(',')
+      .map(e => e.trim().toLowerCase())
+      .filter(Boolean);
+
+    let hidden = 0;
+    const kept = salesData.filter((row) => {
+      const email = (row.buyer_email || '').trim().toLowerCase();
+      const tx = (row.transaction_id || '').trim().toUpperCase();
+      const isSandboxRow =
+        row.metadata?.is_sandbox === true ||
+        row.metadata?.paypal_mode === 'sandbox' ||
+        tx.startsWith('SANDBOX') ||
+        tx.startsWith('TEST-') ||
+        /^sb-.*@.*\.example\.com$/i.test(email) ||
+        email.includes('sandbox') ||
+        customExcluded.includes(email);
+      if (isSandboxRow) {
+        hidden++;
+        return false;
+      }
+      return true;
+    });
+    return { filteredSalesData: kept, excludedSandboxCount: hidden };
+  }, [salesData, excludeSandbox, excludedEmailsInput]);
 
   useEffect(() => {
     fetchSalesData();
@@ -143,7 +182,7 @@ const Statistics: React.FC = () => {
       totalRevenue: 0
     };
 
-    const processed = salesData.reduce((acc, curr) => {
+    const processed = filteredSalesData.reduce((acc, curr) => {
       const date = new Date(curr.download_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
       const price = curr.metadata?.price_at_purchase || 0;
       const emailKey = (curr.buyer_email || '').trim().toLowerCase();
@@ -245,7 +284,7 @@ const Statistics: React.FC = () => {
       repeatBuyerRate,
       warmLeads
     };
-  }, [salesData]);
+  }, [filteredSalesData]);
 
   const exportWarmLeadsCSV = () => {
     if (stats.warmLeads.length === 0) return;
@@ -332,8 +371,31 @@ const Statistics: React.FC = () => {
             <option value="full">Full Archive</option>
             <option value="trial">Demo/Trial</option>
           </select>
+
+          <label className="flex items-center gap-2 border border-vintage-ink px-3 py-2 text-[10px] font-bold uppercase tracking-wider bg-vintage-paper/50 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={excludeSandbox}
+              onChange={(e) => setExcludeSandbox(e.target.checked)}
+              className="accent-vintage-ink"
+            />
+            <span>Hide Sandbox{excludedSandboxCount > 0 ? ` (${excludedSandboxCount})` : ''}</span>
+          </label>
         </div>
       </div>
+
+      {excludeSandbox && (
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-[10px] font-mono text-vintage-ink/70 -mt-8">
+          <span className="uppercase tracking-wider font-bold shrink-0">Exclude Test Emails (comma-separated):</span>
+          <input
+            type="text"
+            value={excludedEmailsInput}
+            onChange={(e) => handleExcludedEmailsChange(e.target.value)}
+            placeholder="e.g. yourtest@gmail.com, dev@bombastype.com"
+            className="flex-1 max-w-md border border-vintage-ink/30 bg-white/50 px-2.5 py-1 text-[10px] outline-none focus:border-vintage-ink"
+          />
+        </div>
+      )}
 
       {/* KPI SUMMARY STRIP */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">

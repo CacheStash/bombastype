@@ -200,6 +200,58 @@ const CartCard: React.FC<CartCardProps> = ({
                   {isTrial ? <Check size={16} /> : <Plus size={16} className="opacity-40" />}
                 </button>
 
+                {/* QUICK PRESETS FOR NON-CORPORATE BUYERS */}
+                <div className="pt-2 pb-1">
+                  <span className="text-[9px] font-bold tracking-[0.25em] text-vintage-accent block mb-2.5">
+                    QUICK PRESETS (MOST POPULAR)
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {[
+                      {
+                        label: 'Solo Creator',
+                        desc: 'Desktop (1 User) + Social/Web (50K)',
+                        usages: ['desktop', 'social_web'],
+                        tiers: { desktop: 'solo', social_web: 'small_50k' }
+                      },
+                      {
+                        label: 'Small Brand',
+                        desc: 'Desktop + Logo (1–10) + Web (50K)',
+                        usages: ['desktop', 'logo_branding', 'social_web'],
+                        tiers: { desktop: 'solo', logo_branding: 'solo', social_web: 'small_50k' }
+                      },
+                      {
+                        label: 'Agency Pack',
+                        desc: 'Desktop (30) + Logo (11–50) + Web (500K)',
+                        usages: ['desktop', 'logo_branding', 'social_web'],
+                        tiers: { desktop: 'team', logo_branding: 'team', social_web: 'medium_500k' }
+                      }
+                    ].map((preset) => {
+                      const isPresetActive =
+                        !isTrial &&
+                        !isCorporate &&
+                        preset.usages.length === selectedUsages.length &&
+                        preset.usages.every((u) => selectedUsages.includes(u) && selectedTiers[u] === (preset.tiers as any)[u]);
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => dispatch({ type: 'APPLY_PRESET', usages: preset.usages, tiers: preset.tiers })}
+                          className={`p-3 border text-left transition-all cursor-pointer ${
+                            isPresetActive
+                              ? 'bg-vintage-ink text-vintage-paper border-vintage-ink'
+                              : 'bg-white/40 border-vintage-ink/25 text-vintage-ink hover:border-vintage-ink'
+                          }`}
+                        >
+                          <span className="block text-[10px] font-bold tracking-[0.18em]">{preset.label}</span>
+                          <span className={`block text-[10px] normal-case font-serif italic mt-0.5 ${isPresetActive ? 'opacity-75' : 'opacity-60'}`}>
+                            {preset.desc}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* USAGE BUTTONS */}
                 {[
                   { id: 'desktop', label: 'DESKTOP / PRINT', hint: 'Print, packaging, merch & commercial artwork' },
@@ -241,13 +293,13 @@ const CartCard: React.FC<CartCardProps> = ({
                               const tierVal = Number(categoryPrices[t.key]) || 0;
                               return (
                                 <button key={t.key} onClick={() => handleTierSelect(u.id, t.key)}
-                                  className={`vintage-btn font-sans! flex-1 min-w-35 py-3 px-2 text-[10px] font-bold tracking-wider transition-all duration-300 ${
+                                  className={`vintage-btn font-sans! flex-1 min-w-35 py-3 px-2 flex flex-col items-center justify-center gap-1 text-[10px] font-bold tracking-wider transition-all duration-300 ${
                                     selectedTiers[u.id] === t.key 
                                     ? 'bg-vintage-ink! text-vintage-background! border-vintage-ink!' 
                                     : 'bg-transparent border-vintage-ink/30 text-vintage-ink hover:bg-vintage-ink! hover:text-vintage-background!'
                                   }`}>
-                                  <span className="block">{t.label}</span>
-                                  {tierVal > 0 && <span className="block text-[9px] font-mono opacity-75 mt-0.5">${tierVal}</span>}
+                                  <span className="block leading-tight">{t.label}</span>
+                                  {tierVal > 0 && <span className="block text-[10px] font-mono opacity-80 leading-tight">${tierVal}</span>}
                                 </button>
                               );
                             })}
