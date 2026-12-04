@@ -282,13 +282,15 @@ const ProductManager = () => {
       return;
     }
 
-    if (deltaNum === 0) {
-      alert("Please provide an adjustment amount greater than 0.");
+    if (deltaNum < 0) {
+      alert("Please provide an adjustment amount of 0 or greater.");
       return;
     }
 
     const actionText = adjustmentSign === '+' ? `add +$${deltaNum.toFixed(2)}` : `subtract -$${deltaNum.toFixed(2)}`;
-    const confirmMsg = `Are you sure you want to ${actionText} to the base valuation of ${targetFontsForPriceUpdate.length} font(s)?\n\nCommercial license matrix will be automatically scaled proportionally.`;
+    const confirmMsg = deltaNum === 0
+      ? `Are you sure you want to recalculate the commercial license matrix for ${targetFontsForPriceUpdate.length} font(s) while keeping their current base prices unchanged?`
+      : `Are you sure you want to ${actionText} to the base valuation of ${targetFontsForPriceUpdate.length} font(s)?\n\nCommercial license matrix will be automatically scaled proportionally.`;
     if (!confirm(confirmMsg)) return;
 
     setIsUpdatingPrices(true);
