@@ -243,7 +243,7 @@ const CartCard: React.FC<CartCardProps> = ({
                           }`}
                         >
                           <span className="block text-[10px] font-bold tracking-[0.18em]">{preset.label}</span>
-                          <span className={`block text-[10px] normal-case font-serif italic mt-0.5 ${isPresetActive ? 'opacity-75' : 'opacity-60'}`}>
+                          <span className={`block text-[11px] normal-case font-sans not-italic font-medium leading-snug mt-1 ${isPresetActive ? 'opacity-85' : 'opacity-70'}`}>
                             {preset.desc}
                           </span>
                         </button>
@@ -273,9 +273,9 @@ const CartCard: React.FC<CartCardProps> = ({
                           isDisabled ? 'opacity-10 cursor-not-allowed' : 
                           isActive ? 'bg-vintage-ink! text-vintage-background!' : 'bg-transparent border-vintage-ink/20'
                         }`}>
-                        <div className="flex flex-col gap-0.5 pr-4">
+                        <div className="flex flex-col gap-1 pr-4">
                           <span className="text-[11px] font-bold tracking-[0.2em]">{u.label}</span>
-                          <span className={`text-[10px] normal-case font-serif italic tracking-normal ${isActive ? 'opacity-70' : 'opacity-50'}`}>{u.hint}</span>
+                          <span className={`text-[11px] normal-case font-sans not-italic font-medium tracking-normal leading-snug ${isActive ? 'opacity-85' : 'opacity-70'}`}>{u.hint}</span>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
                           {minPrice ? <span className={`text-[10px] font-mono tracking-wider ${isActive ? 'opacity-80' : 'opacity-50'}`}>FROM ${minPrice}</span> : null}
