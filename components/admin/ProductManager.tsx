@@ -301,13 +301,13 @@ const ProductManager = () => {
         // Recalculate proportional license matrix
         const calc = (m: number) => m > 0 ? (m === 1 ? newBase : Math.floor(newBase * m)) : 0;
         const updatedLicensePrices = {
-          desktop: { solo: calc(1), team: calc(3), studio: calc(7), enterprise: calc(15) },
-          social_web: { small_50k: calc(1), medium_500k: calc(3), large_5m: calc(7), enterprise_unlimited: calc(15) },
-          logo_branding: { personal: calc(2.5), solo: calc(5), team: calc(10), studio: calc(20), enterprise: calc(30) },
-          app: { solo: calc(5), team: calc(12), studio: calc(25), enterprise: calc(55) },
-          server: { solo: calc(5), team: 0, studio: calc(25), enterprise: calc(50) },
-          broadcast: { solo: calc(5), team: 0, studio: calc(25), enterprise: calc(50) },
-          corporate_full_suite: calc(150.0)
+          desktop: { solo: calc(1), team: calc(3), studio: calc(7), enterprise: calc(12) },
+          social_web: { small_50k: calc(1), medium_500k: calc(3), large_5m: calc(7), enterprise_unlimited: calc(12) },
+          logo_branding: { personal: calc(2.5), solo: calc(5), team: calc(10), studio: calc(18), enterprise: calc(30) },
+          app: { solo: calc(5), team: calc(10), studio: calc(22), enterprise: calc(42) },
+          server: { solo: calc(5), team: 0, studio: calc(20), enterprise: calc(38) },
+          broadcast: { solo: calc(5), team: 0, studio: calc(20), enterprise: calc(38) },
+          corporate_full_suite: newBase > 0 ? Math.round((newBase * 114.3) / 50) * 50 : 0
         };
 
         return supabase
