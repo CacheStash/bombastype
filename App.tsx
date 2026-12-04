@@ -32,6 +32,8 @@ const Contact = lazy(() => import('./pages/Contact'));
 const Checkout = lazy(() => import('./pages/shop/Checkout')); 
 const CanvasLanding = lazy(() => import('./pages/CanvasLanding'));
 const AffiliateLanding = lazy(() => import('./pages/AffiliateLanding'));
+const Sale = lazy(() => import('./pages/Sale'));
+const LicenseAssistant = lazy(() => import('./components/LicenseAssistant'));
 
 // Lazy-Loaded User Account Pages
 const UserAuth = lazy(() => import('./pages/user/UserAuth'));
@@ -310,8 +312,10 @@ const App: React.FC = () => {
                     />
                     <Route path="/user/receipt/:orderId" element={<LicenseReceipt />} />
 
-                    {/* Public Affiliate Landing Page */}
+                    {/* Public Affiliate & Sale Landing Pages */}
                     <Route path="/affiliate" element={<AffiliateLanding />} />
+                    <Route path="/sale" element={<Sale />} />
+                    <Route path="/deals" element={<Navigate to="/sale" replace />} />
                     
                     {/* Stealth Admin Routes */}
                     <Route 
@@ -337,6 +341,11 @@ const App: React.FC = () => {
               <ContextMenu />
 
               {!isNavActive && <BackToTop />}
+              {!isNavActive && (
+                <Suspense fallback={null}>
+                  <LicenseAssistant />
+                </Suspense>
+              )}
               
               <Footer />
             </div>

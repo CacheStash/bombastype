@@ -1954,6 +1954,7 @@ Allow: /
 Allow: /fonts
 Allow: /font/*
 Allow: /canvas
+Allow: /sale
 Allow: /license
 Allow: /faq
 Allow: /policy
@@ -2039,6 +2040,11 @@ Sitemap: ${url.origin}/sitemap.xml
     <loc>${url.origin}/affiliate</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>${url.origin}/sale</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
   </url>
 ${fontUrls}
 </urlset>`;
@@ -6208,7 +6214,7 @@ ${fontUrls}
         }
 
         // Layer 2: Edge CDN Cache Shield + Self-Referencing Canonical for Public Non-Font Routes
-        const publicPaths = ['/fonts', '/canvas', '/license', '/faq', '/policy', '/contact', '/affiliate'];
+        const publicPaths = ['/fonts', '/canvas', '/sale', '/license', '/faq', '/policy', '/contact', '/affiliate'];
         if (publicPaths.includes(url.pathname)) {
           let html = await response.text();
           const pageCanonical = `${url.origin}${url.pathname}`;

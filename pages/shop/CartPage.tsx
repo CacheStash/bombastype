@@ -7,15 +7,36 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, X, ShoppingBag, DollarSign } from 'lucide-react';
+import { ArrowRight, X, ShoppingBag, DollarSign, Plus } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { supabase } from '../../lib/supabase';
+import { getFontSlug } from '../../utils/fontCache';
 import CartItem from './CartItem'; 
 
 const CartPage: React.FC = () => {
-  const { cart, removeFromCart } = useCart();
+  const { cart, removeFromCart, openConfigurator } = useCart();
   const navigate = useNavigate();
   const total = cart.reduce((acc, curr) => acc + curr.price, 0);
   const [mounted, setMounted] = useState(false);
+  const [pairFonts, setPairFonts] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (cart.length === 0) {
+      setPairFonts([]);
+      return;
+    }
+    const cartIds = new Set(cart.map((c) => c.id));
+    supabase
+      .from('fonts')
+      .select('id,name,price,license_prices,font_files,trial_file_url,preview_images')
+      .order('created_at', { ascending: false })
+      .limit(8)
+      .then(({ data }) => {
+        if (data) {
+          setPairFonts(data.filter((f) => !cartIds.has(f.id)).slice(0, 3));
+        }
+      });
+  }, [cart]);
 
   useEffect(() => {
     setMounted(true);
@@ -118,6 +139,36 @@ const CartPage: React.FC = () => {
                 <span className="text-[11px] font-bold tracking-[0.4em] uppercase">Proceed to Checkout</span>
                 <ArrowRight size={20} className="group-hover:translate-x-2 transition-transform" />
               </button>
+
+              {/* PAIR WITH UPSELL */}
+              {pairFonts.length > 0 && (
+                <div className="mt-10 pt-8 border-t border-vintage-ink/15">
+                  <span className="text-[9px] font-bold uppercase tracking-[0.3em] text-vintage-accent block mb-4">
+                    Pair With Another Typeface
+                  </span>
+                  <div className="space-y-2.5">
+                    {pairFonts.map((f) => (
+                      <div key={f.id} className="flex items-center justify-between gap-3 p-3 border border-vintage-ink/15 bg-white/40">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/font/${getFontSlug(f)}`)}
+                          className="text-left hover:text-vintage-accent transition-colors cursor-pointer"
+                        >
+                          <span className="block text-base font-display capitalize leading-tight">{f.name}</span>
+                          <span className="block text-[10px] font-mono text-vintage-ink/50">From ${f.price || 25}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openConfigurator({ ...f, trialFileUrl: f.trial_file_url, directCheckout: false })}
+                          className="px-3 py-1.5 border border-vintage-ink/30 text-[9px] font-bold uppercase tracking-widest flex items-center gap-1 hover:bg-vintage-ink hover:text-vintage-paper transition-colors shrink-0 cursor-pointer"
+                        >
+                          <Plus size={11} /> Add
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </>
           ) : (
             /* EMPTY STATE */
