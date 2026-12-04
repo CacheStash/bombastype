@@ -51,11 +51,19 @@ interface WarmLead {
   lastDate: string;
 }
 
+interface SourceStat {
+  name: string;
+  paid: number;
+  trial: number;
+  revenue: number;
+  value: number;
+}
+
 interface StatsResult {
   lineData: ChartPoint[];
   barData: ChartPoint[];
   pieData: ChartPoint[];
-  sourceData: ChartPoint[];
+  sourceData: SourceStat[];
   totalRevenue: number;
   paidCount: number;
   trialCount: number;
@@ -174,7 +182,7 @@ const Statistics: React.FC = () => {
       revenueOverTime: {} as Record<string, number>,
       salesPerFont: {} as Record<string, { count: number; revenue: number }>,
       usageDist: {} as Record<string, number>,
-      sourceDist: {} as Record<string, number>,
+      sourceDist: {} as Record<string, { paid: number; trial: number; revenue: number; total: number }>,
       paidCount: 0,
       trialCount: 0,
       paidEmailCounts: {} as Record<string, number>,
@@ -200,7 +208,14 @@ const Statistics: React.FC = () => {
       const srcLabel = curr.metadata?.affiliate_ref
         ? `affiliate:${curr.metadata.affiliate_ref}`
         : (curr.metadata?.traffic_source || 'direct / legacy');
-      acc.sourceDist[srcLabel] = (acc.sourceDist[srcLabel] || 0) + 1;
+      if (!acc.sourceDist[srcLabel]) acc.sourceDist[srcLabel] = { paid: 0, trial: 0, revenue: 0, total: 0 };
+      acc.sourceDist[srcLabel].total += 1;
+      if (isTrial) {
+        acc.sourceDist[srcLabel].trial += 1;
+      } else {
+        acc.sourceDist[srcLabel].paid += 1;
+        acc.sourceDist[srcLabel].revenue += price;
+      }
 
       if (isTrial) {
         acc.trialCount += 1;
@@ -243,10 +258,10 @@ const Statistics: React.FC = () => {
       value: processed.usageDist[name] 
     }));
 
-    const sourceData: ChartPoint[] = Object.entries(processed.sourceDist)
-      .map(([name, value]) => ({ name, value }))
-      .sort((a, b) => (b.value || 0) - (a.value || 0))
-      .slice(0, 8);
+    const sourceData: SourceStat[] = Object.entries(processed.sourceDist)
+      .map(([name, d]) => ({ name, paid: d.paid, trial: d.trial, revenue: Number(d.revenue.toFixed(2)), value: d.total }))
+      .sort((a, b) => b.revenue - a.revenue || b.value - a.value)
+      .slice(0, 10);
 
     const uniqueTrialEmails = Object.keys(processed.trialEmails);
     const convertedTrials = uniqueTrialEmails.filter(e => (processed.paidEmailCounts[e] || 0) > 0).length;
@@ -500,30 +515,55 @@ const Statistics: React.FC = () => {
         </div>
 
         <div className="vintage-card bg-white/40">
-          <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] mb-8 flex items-center gap-3 text-vintage-accent">
-            <Filter size={14}/> Order Attribution (Traffic Source)
+          <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] mb-6 flex items-center gap-3 text-vintage-accent">
+            <Filter size={14}/> Buyer &amp; Order Attribution (Google, DaFont, Direct)
           </h3>
-          <div className="space-y-3">
-            {stats.sourceData.length === 0 ? (
-              <p className="text-xs italic text-vintage-ink/50">No order attribution data in this period.</p>
-            ) : (
-              stats.sourceData.map((s, idx) => {
-                const maxVal = stats.sourceData[0]?.value || 1;
-                const pct = Math.round(((s.value || 0) / maxVal) * 100);
-                return (
-                  <div key={idx} className="space-y-1">
-                    <div className="flex justify-between text-xs font-mono">
-                      <span className="font-bold">{s.name}</span>
-                      <span className="text-vintage-ink/60">{s.value} orders</span>
+          {stats.sourceData.length === 0 ? (
+            <p className="text-xs italic text-vintage-ink/50">No order attribution data in this period.</p>
+          ) : (
+            <div className="space-y-5">
+              <div className="space-y-2.5">
+                {stats.sourceData.slice(0, 5).map((s, idx) => {
+                  const maxVal = Math.max(...stats.sourceData.map(x => x.value), 1);
+                  const pct = Math.round((s.value / maxVal) * 100);
+                  return (
+                    <div key={idx} className="space-y-1">
+                      <div className="flex justify-between text-xs font-mono">
+                        <span className="font-bold">{s.name}</span>
+                        <span className="text-vintage-ink/70">${s.revenue.toLocaleString()} · {s.paid} paid / {s.trial} trial</span>
+                      </div>
+                      <div className="w-full bg-vintage-ink/10 h-2 border border-vintage-ink/30">
+                        <div className="bg-vintage-ink h-full" style={{ width: `${pct}%` }} />
+                      </div>
                     </div>
-                    <div className="w-full bg-vintage-ink/10 h-2 border border-vintage-ink/30">
-                      <div className="bg-vintage-ink h-full" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
+                  );
+                })}
+              </div>
+
+              <div className="overflow-x-auto border-t border-vintage-ink/20 pt-4">
+                <table className="w-full text-left text-[11px] font-mono">
+                  <thead>
+                    <tr className="border-b border-vintage-ink/30 text-vintage-ink/60 uppercase">
+                      <th className="pb-2">Source</th>
+                      <th className="pb-2 text-right">Paid</th>
+                      <th className="pb-2 text-right">Trial</th>
+                      <th className="pb-2 text-right">Revenue</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-vintage-ink/10">
+                    {stats.sourceData.map((s, idx) => (
+                      <tr key={idx}>
+                        <td className="py-1.5 font-bold">{s.name}</td>
+                        <td className="py-1.5 text-right">{s.paid}</td>
+                        <td className="py-1.5 text-right">{s.trial}</td>
+                        <td className="py-1.5 text-right font-bold">${s.revenue.toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

@@ -4131,6 +4131,57 @@ ${fontUrls}
 
 
     // --- 6C. API Cloudflare Web Analytics (Admin Only) ---
+    // --- 6C-0. Lightweight First-Party Visitor Source Tracker (1x/session, stored in site_settings 'visitor_sources_v1') ---
+    if (url.pathname === '/api/track-visit' && request.method === 'POST') {
+      try {
+        const ua = (request.headers.get('User-Agent') || '').toLowerCase();
+        if (/bot|crawl|spider|headless|curl|wget|python|lighthouse|pagespeed/i.test(ua)) {
+          return new Response(null, { status: 204 });
+        }
+        const body = await request.json().catch(() => ({}));
+        const rawSource = String(body?.source || 'direct').trim().toLowerCase().replace(/[^a-z0-9._:-]/g, '').slice(0, 48) || 'direct';
+        const supabaseUrl = env.VITE_SUPABASE_URL;
+        const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
+        if (supabaseUrl && serviceRoleKey) {
+          ctx.waitUntil((async () => {
+            try {
+              const today = new Date().toISOString().split('T')[0];
+              const getRes = await fetch(`${supabaseUrl}/rest/v1/site_settings?key=eq.visitor_sources_v1&select=value`, {
+                headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` }
+              });
+              let store = {};
+              if (getRes.ok) {
+                const rows = await getRes.json();
+                if (Array.isArray(rows) && rows[0]?.value && typeof rows[0].value === 'object') {
+                  store = rows[0].value;
+                }
+              }
+              if (!store[today] || typeof store[today] !== 'object') store[today] = {};
+              store[today][rawSource] = (Number(store[today][rawSource]) || 0) + 1;
+
+              // Prune entries older than 90 days to keep row lightweight
+              const cutoff = new Date(Date.now() - 90 * 86400000).toISOString().split('T')[0];
+              Object.keys(store).forEach(d => { if (d < cutoff) delete store[d]; });
+
+              await fetch(`${supabaseUrl}/rest/v1/site_settings`, {
+                method: 'POST',
+                headers: {
+                  'apikey': serviceRoleKey,
+                  'Authorization': `Bearer ${serviceRoleKey}`,
+                  'Content-Type': 'application/json',
+                  'Prefer': 'resolution=merge-duplicates'
+                },
+                body: JSON.stringify({ key: 'visitor_sources_v1', value: store })
+              });
+            } catch (_) {}
+          })());
+        }
+        return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*' } });
+      } catch (_) {
+        return new Response(null, { status: 204 });
+      }
+    }
+
     if (url.pathname === '/api/admin/analytics' && request.method === 'GET') {
       try {
         const authHeader = request.headers.get('Authorization');
@@ -4207,16 +4258,47 @@ ${fontUrls}
           }
         };
 
-        const cfRes = await fetch('https://api.cloudflare.com/client/v4/graphql', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${apiToken}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(graphqlQuery)
-        });
+        const [cfRes, srcRes] = await Promise.all([
+          fetch('https://api.cloudflare.com/client/v4/graphql', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${apiToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(graphqlQuery)
+          }),
+          env.VITE_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY
+            ? fetch(`${env.VITE_SUPABASE_URL}/rest/v1/site_settings?key=eq.visitor_sources_v1&select=value`, {
+                headers: { 'apikey': env.SUPABASE_SERVICE_ROLE_KEY, 'Authorization': `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }
+              }).catch(() => null)
+            : Promise.resolve(null)
+        ]);
 
         const cfData = await cfRes.json();
+
+        // Aggregate first-party visitor sources for [dateSince..dateUntil]
+        const sourceTotals = {};
+        try {
+          if (srcRes && srcRes.ok) {
+            const rows = await srcRes.json();
+            const store = rows?.[0]?.value;
+            if (store && typeof store === 'object') {
+              Object.entries(store).forEach(([dayKey, map]) => {
+                if (dayKey >= dateSince && dayKey <= dateUntil && map && typeof map === 'object') {
+                  Object.entries(map).forEach(([src, cnt]) => {
+                    sourceTotals[src] = (sourceTotals[src] || 0) + (Number(cnt) || 0);
+                  });
+                }
+              });
+            }
+          }
+        } catch (_) {}
+
+        cfData.visitorSources = Object.entries(sourceTotals)
+          .map(([source, visits]) => ({ source, visits }))
+          .sort((a, b) => b.visits - a.visits)
+          .slice(0, 15);
+
         return new Response(JSON.stringify(cfData), {
           headers: { 
             'Content-Type': 'application/json', 

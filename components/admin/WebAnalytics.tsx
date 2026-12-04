@@ -19,6 +19,10 @@ interface AnalyticsData {
     country: string;
     requests: number;
   }>;
+  visitorSources: Array<{
+    source: string;
+    visits: number;
+  }>;
   workerStats: {
     totalInvocations: number;
     errors: number;
@@ -127,6 +131,7 @@ const WebAnalytics: React.FC = () => {
         },
         dailyTrend: trend,
         topCountries,
+        visitorSources: Array.isArray(raw?.visitorSources) ? raw.visitorSources : [],
         workerStats: {
           totalInvocations: workerTotal,
           errors: workerErrors
@@ -299,6 +304,71 @@ const WebAnalytics: React.FC = () => {
             )}
           </div>
         </div>
+      </div>
+
+      {/* VISITOR TRAFFIC SOURCES (GOOGLE, DAFONT, SOCIAL, DIRECT) */}
+      <div className="border border-vintage-ink bg-vintage-paper p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5 pb-2 border-b border-vintage-ink/20">
+          <h3 className="font-bold text-sm tracking-wider uppercase">
+            Top Visitor Sources (Google, DaFont, Social, Direct)
+          </h3>
+          <span className="text-[10px] font-mono text-vintage-ink/60">
+            First-party session tracker · Last {timeRange}D
+          </span>
+        </div>
+        {loading ? (
+          <div className="py-6 text-center text-vintage-ink/40 text-xs font-mono">Loading traffic sources...</div>
+        ) : !data?.visitorSources || data.visitorSources.length === 0 ? (
+          <div className="py-6 text-center text-vintage-ink/50 text-xs font-mono">
+            No visitor source sessions recorded yet in this range (tracking starts automatically for new visits).
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {/* BAR GRAPH */}
+            <div className="space-y-3">
+              {data.visitorSources.slice(0, 8).map((s, idx) => {
+                const maxVal = data.visitorSources[0]?.visits || 1;
+                const pct = Math.round((s.visits / maxVal) * 100);
+                return (
+                  <div key={idx} className="space-y-1">
+                    <div className="flex justify-between text-xs font-mono">
+                      <span className="font-bold">{s.source}</span>
+                      <span className="text-vintage-ink/60">{s.visits.toLocaleString()} visits</span>
+                    </div>
+                    <div className="w-full bg-vintage-ink/10 h-2 border border-vintage-ink/30">
+                      <div className="bg-vintage-ink h-full transition-all duration-500" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* STRUCTURED TABLE */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs font-mono">
+                <thead>
+                  <tr className="border-b border-vintage-ink text-vintage-ink/60">
+                    <th className="pb-2 font-bold">SOURCE / REFERRER</th>
+                    <th className="pb-2 font-bold text-right">SESSIONS</th>
+                    <th className="pb-2 font-bold text-right">SHARE</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-vintage-ink/10">
+                  {(() => {
+                    const totalVisits = data.visitorSources.reduce((acc, x) => acc + x.visits, 0) || 1;
+                    return data.visitorSources.map((s, idx) => (
+                      <tr key={idx} className="hover:bg-vintage-ink/5">
+                        <td className="py-2 font-bold">{s.source}</td>
+                        <td className="py-2 text-right">{s.visits.toLocaleString()}</td>
+                        <td className="py-2 text-right text-vintage-ink/70">{((s.visits / totalVisits) * 100).toFixed(1)}%</td>
+                      </tr>
+                    ));
+                  })()}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

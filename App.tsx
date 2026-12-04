@@ -49,14 +49,16 @@ const MaintenanceScreen = lazy(() => import('./components/MaintenanceScreen'));
 import './index.css';
 
 const ScrollToHash = () => {
-  const { hash, search } = useLocation();
+  const { hash, search, pathname } = useLocation();
   React.useEffect(() => {
     try {
       const params = new URLSearchParams(search);
       const utmSource = params.get('utm_source')?.trim().toLowerCase();
+      let resolvedSource = localStorage.getItem('first_touch_source') || '';
       if (utmSource) {
+        resolvedSource = utmSource;
         localStorage.setItem('first_touch_source', utmSource);
-      } else if (!localStorage.getItem('first_touch_source')) {
+      } else if (!resolvedSource) {
         let refHost = 'direct';
         if (document.referrer) {
           try {
@@ -66,10 +68,27 @@ const ScrollToHash = () => {
             }
           } catch (_) {}
         }
+        resolvedSource = refHost;
         localStorage.setItem('first_touch_source', refHost);
       }
+
+      // Ping lightweight visitor-source tracker strictly 1x per browser session (public pages only)
+      if (
+        !sessionStorage.getItem('visit_src_tracked') &&
+        !pathname.startsWith('/backstage') &&
+        !pathname.startsWith('/admin') &&
+        !(navigator as any).webdriver
+      ) {
+        sessionStorage.setItem('visit_src_tracked', '1');
+        fetch('/api/track-visit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source: resolvedSource || 'direct' }),
+          keepalive: true
+        }).catch(() => {});
+      }
     } catch (_) {}
-  }, [search]);
+  }, [search, pathname]);
   React.useEffect(() => {
     if (hash) {
       const id = hash.replace('#', '');
