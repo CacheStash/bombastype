@@ -221,9 +221,9 @@ const FontDetail: React.FC = () => {
           Typeface Archival Specimen
         </motion.p>
         
-        <motion.h2 className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-display mb-6 leading-tight capitalize">
+        <motion.h1 className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-display mb-6 leading-tight capitalize">
           {font.name}
-        </motion.h2>
+        </motion.h1>
         
         <motion.p className="text-base md:text-lg lg:text-xl italic text-vintage-ink/60 leading-relaxed">
           Consisting of {styleCount} unique styles

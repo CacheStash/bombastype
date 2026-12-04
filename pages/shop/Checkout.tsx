@@ -284,6 +284,7 @@ const Checkout: React.FC = () => {
             cart_items: cart,
             paypal_breakdown: paypalBreakdown || null,
             affiliate_ref: storedRef,
+            traffic_source: localStorage.getItem('first_touch_source') || 'direct',
             coupon_code: appliedCoupon?.code || (creatorMilestone ? `CREATOR-${creatorMilestone.discountPercent}OFF` : null),
             coupon_id: appliedCoupon?.id || null,
             creator_milestone_discount: creatorMilestone ? `${creatorMilestone.discountPercent}%` : null
@@ -377,7 +378,7 @@ const Checkout: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email, name, address, type: 'trial',
-          metadata: { order_id: orderId, cart_items: cart }
+          metadata: { order_id: orderId, cart_items: cart, traffic_source: localStorage.getItem('first_touch_source') || 'direct' }
         })
       });
 

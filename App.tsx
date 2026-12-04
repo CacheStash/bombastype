@@ -47,7 +47,27 @@ const MaintenanceScreen = lazy(() => import('./components/MaintenanceScreen'));
 import './index.css';
 
 const ScrollToHash = () => {
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
+  React.useEffect(() => {
+    try {
+      const params = new URLSearchParams(search);
+      const utmSource = params.get('utm_source')?.trim().toLowerCase();
+      if (utmSource) {
+        localStorage.setItem('first_touch_source', utmSource);
+      } else if (!localStorage.getItem('first_touch_source')) {
+        let refHost = 'direct';
+        if (document.referrer) {
+          try {
+            const u = new URL(document.referrer);
+            if (u.hostname && !u.hostname.includes(window.location.hostname)) {
+              refHost = u.hostname.replace(/^www\./, '');
+            }
+          } catch (_) {}
+        }
+        localStorage.setItem('first_touch_source', refHost);
+      }
+    } catch (_) {}
+  }, [search]);
   React.useEffect(() => {
     if (hash) {
       const id = hash.replace('#', '');

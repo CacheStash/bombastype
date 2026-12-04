@@ -43,7 +43,7 @@ const WebAnalytics: React.FC = () => {
       const token = session?.access_token;
 
       if (!token) {
-        throw new Error('Sesi admin tidak ditemukan. Silakan login kembali.');
+        throw new Error('Admin session not found. Please log in again.');
       }
 
       const res = await fetch(`/api/admin/analytics?days=${timeRange}`, {
@@ -133,7 +133,7 @@ const WebAnalytics: React.FC = () => {
         }
       });
     } catch (err: any) {
-      setError(err.message || 'Gagal memuat data Cloudflare Analytics');
+      setError(err.message || 'Failed to load Cloudflare Analytics data');
     } finally {
       setLoading(false);
     }
@@ -234,7 +234,7 @@ const WebAnalytics: React.FC = () => {
         {/* DAILY LOG TABLE */}
         <div className="border border-vintage-ink bg-vintage-paper p-6">
           <h3 className="font-bold text-sm tracking-wider uppercase mb-4 pb-2 border-b border-vintage-ink/20">
-            Aktivitas Harian
+            Daily Activity
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs font-mono">
@@ -249,11 +249,11 @@ const WebAnalytics: React.FC = () => {
               <tbody className="divide-y divide-vintage-ink/10">
                 {loading ? (
                   <tr>
-                    <td colSpan={4} className="py-6 text-center text-vintage-ink/40">Memuat log edge...</td>
+                    <td colSpan={4} className="py-6 text-center text-vintage-ink/40">Loading edge logs...</td>
                   </tr>
                 ) : data?.dailyTrend.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-6 text-center text-vintage-ink/40">Tidak ada data traffic</td>
+                    <td colSpan={4} className="py-6 text-center text-vintage-ink/40">No traffic data available</td>
                   </tr>
                 ) : (
                   data?.dailyTrend.map((row, idx) => (
@@ -273,13 +273,13 @@ const WebAnalytics: React.FC = () => {
         {/* TOP COUNTRIES */}
         <div className="border border-vintage-ink bg-vintage-paper p-6">
           <h3 className="font-bold text-sm tracking-wider uppercase mb-4 pb-2 border-b border-vintage-ink/20">
-            Top Visitor Berdasarkan Negara
+            Top Visitors by Country
           </h3>
           <div className="space-y-3.5">
             {loading ? (
-              <div className="py-6 text-center text-vintage-ink/40 text-xs font-mono">Memuat sebaran negara...</div>
+              <div className="py-6 text-center text-vintage-ink/40 text-xs font-mono">Loading country breakdown...</div>
             ) : data?.topCountries.length === 0 ? (
-              <div className="py-6 text-center text-vintage-ink/40 text-xs font-mono">Belum ada request tercatat</div>
+              <div className="py-6 text-center text-vintage-ink/40 text-xs font-mono">No requests recorded yet</div>
             ) : (
               data?.topCountries.map((c, idx) => {
                 const maxVal = data.topCountries[0]?.requests || 1;

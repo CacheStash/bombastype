@@ -22,6 +22,8 @@ interface OrderData {
   usages: string[];
   metadata: {
     price_at_purchase?: number;
+    traffic_source?: string;
+    affiliate_ref?: string | null;
   };
 }
 
@@ -37,14 +39,28 @@ interface ChartPoint {
   name?: string;
   amount?: number;
   count?: number;
+  revenue?: number;
   value?: number;
+}
+
+interface WarmLead {
+  email: string;
+  fonts: string;
+  lastDate: string;
 }
 
 interface StatsResult {
   lineData: ChartPoint[];
   barData: ChartPoint[];
   pieData: ChartPoint[];
+  sourceData: ChartPoint[];
   totalRevenue: number;
+  paidCount: number;
+  trialCount: number;
+  aov: number;
+  conversionRate: number;
+  repeatBuyerRate: number;
+  warmLeads: WarmLead[];
 }
 
 // Vintage Palette for Charts
@@ -117,21 +133,53 @@ const Statistics: React.FC = () => {
   const stats: StatsResult = useMemo(() => {
     const initialAccumulator = {
       revenueOverTime: {} as Record<string, number>,
-      salesPerFont: {} as Record<string, number>,
+      salesPerFont: {} as Record<string, { count: number; revenue: number }>,
       usageDist: {} as Record<string, number>,
+      sourceDist: {} as Record<string, number>,
+      paidCount: 0,
+      trialCount: 0,
+      paidEmailCounts: {} as Record<string, number>,
+      trialEmails: {} as Record<string, { fonts: Set<string>; lastDate: string }>,
       totalRevenue: 0
     };
 
     const processed = salesData.reduce((acc, curr) => {
       const date = new Date(curr.download_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
       const price = curr.metadata?.price_at_purchase || 0;
-      
+      const emailKey = (curr.buyer_email || '').trim().toLowerCase();
+      const isTrial = curr.download_type === 'trial';
+
       acc.revenueOverTime[date] = (acc.revenueOverTime[date] || 0) + price;
-      acc.salesPerFont[curr.font_name] = (acc.salesPerFont[curr.font_name] || 0) + 1;
-      
+      if (!acc.salesPerFont[curr.font_name]) acc.salesPerFont[curr.font_name] = { count: 0, revenue: 0 };
+      acc.salesPerFont[curr.font_name].count += 1;
+      acc.salesPerFont[curr.font_name].revenue += price;
+
       curr.usages?.forEach((u: string) => {
         acc.usageDist[u] = (acc.usageDist[u] || 0) + 1;
       });
+
+      const srcLabel = curr.metadata?.affiliate_ref
+        ? `affiliate:${curr.metadata.affiliate_ref}`
+        : (curr.metadata?.traffic_source || 'direct / legacy');
+      acc.sourceDist[srcLabel] = (acc.sourceDist[srcLabel] || 0) + 1;
+
+      if (isTrial) {
+        acc.trialCount += 1;
+        if (emailKey) {
+          if (!acc.trialEmails[emailKey]) {
+            acc.trialEmails[emailKey] = { fonts: new Set(), lastDate: curr.download_date };
+          }
+          acc.trialEmails[emailKey].fonts.add(curr.font_name);
+          if (curr.download_date > acc.trialEmails[emailKey].lastDate) {
+            acc.trialEmails[emailKey].lastDate = curr.download_date;
+          }
+        }
+      } else {
+        acc.paidCount += 1;
+        if (emailKey) {
+          acc.paidEmailCounts[emailKey] = (acc.paidEmailCounts[emailKey] || 0) + 1;
+        }
+      }
 
       acc.totalRevenue += price;
       return acc;
@@ -142,18 +190,77 @@ const Statistics: React.FC = () => {
       amount: processed.revenueOverTime[date] 
     }));
     
-    const barData: ChartPoint[] = Object.keys(processed.salesPerFont).map(name => ({ 
-      name, 
-      count: processed.salesPerFont[name] 
-    }));
+    const barData: ChartPoint[] = Object.keys(processed.salesPerFont)
+      .map(name => ({
+        name,
+        count: processed.salesPerFont[name].count,
+        revenue: Number(processed.salesPerFont[name].revenue.toFixed(2))
+      }))
+      .sort((a, b) => (b.revenue || 0) - (a.revenue || 0) || (b.count || 0) - (a.count || 0))
+      .slice(0, 10);
     
     const pieData: ChartPoint[] = Object.keys(processed.usageDist).map(name => ({ 
       name, 
       value: processed.usageDist[name] 
     }));
 
-    return { lineData, barData, pieData, totalRevenue: processed.totalRevenue };
+    const sourceData: ChartPoint[] = Object.entries(processed.sourceDist)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => (b.value || 0) - (a.value || 0))
+      .slice(0, 8);
+
+    const uniqueTrialEmails = Object.keys(processed.trialEmails);
+    const convertedTrials = uniqueTrialEmails.filter(e => (processed.paidEmailCounts[e] || 0) > 0).length;
+    const conversionRate = uniqueTrialEmails.length > 0
+      ? Number(((convertedTrials / uniqueTrialEmails.length) * 100).toFixed(1))
+      : 0;
+
+    const uniqueBuyers = Object.keys(processed.paidEmailCounts);
+    const repeatBuyers = uniqueBuyers.filter(e => processed.paidEmailCounts[e] > 1).length;
+    const repeatBuyerRate = uniqueBuyers.length > 0
+      ? Number(((repeatBuyers / uniqueBuyers.length) * 100).toFixed(1))
+      : 0;
+
+    const aov = processed.paidCount > 0 ? Number((processed.totalRevenue / processed.paidCount).toFixed(2)) : 0;
+
+    const warmLeads: WarmLead[] = uniqueTrialEmails
+      .filter(e => !processed.paidEmailCounts[e])
+      .map(email => ({
+        email,
+        fonts: Array.from(processed.trialEmails[email].fonts).join('; '),
+        lastDate: processed.trialEmails[email].lastDate
+      }))
+      .sort((a, b) => (b.lastDate || '').localeCompare(a.lastDate || ''));
+
+    return {
+      lineData,
+      barData,
+      pieData,
+      sourceData,
+      totalRevenue: processed.totalRevenue,
+      paidCount: processed.paidCount,
+      trialCount: processed.trialCount,
+      aov,
+      conversionRate,
+      repeatBuyerRate,
+      warmLeads
+    };
   }, [salesData]);
+
+  const exportWarmLeadsCSV = () => {
+    if (stats.warmLeads.length === 0) return;
+    const headers = ['Email', 'Trial Fonts', 'Last Trial Date'];
+    const csv = [
+      headers.join(','),
+      ...stats.warmLeads.map(l => [l.email, `"${l.fonts.replace(/"/g, '""')}"`, l.lastDate].join(','))
+    ].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `WARM_TRIAL_LEADS_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+  };
 
   const exportSubscribersCSV = () => {
     const headers = ['Email', 'Source', 'Status', 'Date'];
@@ -228,6 +335,37 @@ const Statistics: React.FC = () => {
         </div>
       </div>
 
+      {/* KPI SUMMARY STRIP */}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+        <div className="border border-vintage-ink p-4 bg-white/40">
+          <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-vintage-ink/60 block">Paid Orders</span>
+          <span className="text-2xl font-mono font-bold text-vintage-ink mt-1 block">{stats.paidCount}</span>
+        </div>
+        <div className="border border-vintage-ink p-4 bg-white/40">
+          <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-vintage-ink/60 block">Avg Order Value</span>
+          <span className="text-2xl font-mono font-bold text-vintage-ink mt-1 block">${stats.aov}</span>
+        </div>
+        <div className="border border-vintage-ink p-4 bg-white/40">
+          <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-vintage-ink/60 block">Trial Downloads</span>
+          <span className="text-2xl font-mono font-bold text-vintage-ink mt-1 block">{stats.trialCount}</span>
+        </div>
+        <div className="border border-vintage-ink p-4 bg-white/40">
+          <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-vintage-ink/60 block">Trial → Paid</span>
+          <span className="text-2xl font-mono font-bold text-vintage-ink mt-1 block">{stats.conversionRate}%</span>
+        </div>
+        <div className="border border-vintage-ink p-4 bg-white/40 col-span-2 md:col-span-1 flex flex-col justify-between">
+          <div>
+            <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-vintage-ink/60 block">Repeat / Warm Leads</span>
+            <span className="text-lg font-mono font-bold text-vintage-ink mt-1 block">{stats.repeatBuyerRate}% · {stats.warmLeads.length} leads</span>
+          </div>
+          {stats.warmLeads.length > 0 && (
+            <button onClick={exportWarmLeadsCSV} className="mt-2 text-[9px] font-bold uppercase tracking-widest text-vintage-accent hover:underline flex items-center gap-1 cursor-pointer">
+              <Download size={11}/> Export Warm Leads
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* CHARTS GRID */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
         <div className="vintage-card bg-white/40">
@@ -275,6 +413,54 @@ const Statistics: React.FC = () => {
                 <Legend verticalAlign="bottom" iconType="circle" wrapperStyle={{ fontSize: '9px', textTransform: 'uppercase', letterSpacing: '0.1em', paddingTop: '20px' }} />
               </PieChart>
             </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* TOP FONTS & TRAFFIC ATTRIBUTION */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+        <div className="vintage-card bg-white/40">
+          <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] mb-8 flex items-center gap-3 text-vintage-accent">
+            <TrendingUp size={14}/> Top Fonts Performance (Revenue &amp; Orders)
+          </h3>
+          <div className="h-72 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={stats.barData}>
+                <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e8e2d0" />
+                <XAxis dataKey="name" fontSize={9} axisLine={false} tickLine={false} interval={0} angle={-15} textAnchor="end" height={50} />
+                <YAxis fontSize={9} axisLine={false} tickLine={false} tickFormatter={(v) => `$${v}`} />
+                <Tooltip contentStyle={{ backgroundColor: '#fdf6e3', border: '1px solid #2c241a', borderRadius: '0', fontSize: '10px' }} />
+                <Bar dataKey="revenue" name="Revenue ($)" fill="#2c241a" />
+                <Bar dataKey="count" name="Orders / Downloads" fill="#8b6b4a" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="vintage-card bg-white/40">
+          <h3 className="text-[10px] font-bold uppercase tracking-[0.3em] mb-8 flex items-center gap-3 text-vintage-accent">
+            <Filter size={14}/> Order Attribution (Traffic Source)
+          </h3>
+          <div className="space-y-3">
+            {stats.sourceData.length === 0 ? (
+              <p className="text-xs italic text-vintage-ink/50">No order attribution data in this period.</p>
+            ) : (
+              stats.sourceData.map((s, idx) => {
+                const maxVal = stats.sourceData[0]?.value || 1;
+                const pct = Math.round(((s.value || 0) / maxVal) * 100);
+                return (
+                  <div key={idx} className="space-y-1">
+                    <div className="flex justify-between text-xs font-mono">
+                      <span className="font-bold">{s.name}</span>
+                      <span className="text-vintage-ink/60">{s.value} orders</span>
+                    </div>
+                    <div className="w-full bg-vintage-ink/10 h-2 border border-vintage-ink/30">
+                      <div className="bg-vintage-ink h-full" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
       </div>

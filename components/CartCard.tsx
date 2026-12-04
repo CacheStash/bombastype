@@ -76,11 +76,14 @@ const CartCard: React.FC<CartCardProps> = ({
   useEffect(() => {
     if (isTrial || isCorporate || !prices) return;
     let currentSum = 0;
+    let qualifyingCount = 0;
     selectedUsages.forEach(u => {
       const categoryData = (prices as any)[u];
-      if (categoryData) currentSum += Number(categoryData[selectedTiers[u]]) || 0;
+      const itemPrice = categoryData ? Number(categoryData[selectedTiers[u]]) || 0 : 0;
+      currentSum += itemPrice;
+      if (itemPrice >= 250) qualifyingCount++;
     });
-    let bundleDiscount = selectedUsages.length === 3 ? 0.15 : selectedUsages.length === 4 ? 0.20 : selectedUsages.length >= 5 ? 0.25 : 0;
+    let bundleDiscount = qualifyingCount === 3 ? 0.15 : qualifyingCount === 4 ? 0.20 : qualifyingCount >= 5 ? 0.25 : 0;
     const afterBundle = currentSum * (1 - bundleDiscount);
     if (prices.corporate_full_suite > 0 && afterBundle >= prices.corporate_full_suite && !isCorporate) {
       dispatch({ type: 'SWITCH_MODE', mode: 'corporate' });
@@ -199,25 +202,33 @@ const CartCard: React.FC<CartCardProps> = ({
 
                 {/* USAGE BUTTONS */}
                 {[
-                  { id: 'desktop', label: 'DESKTOP / PRINT' },
-                  { id: 'social_web', label: 'SOCIAL MEDIA & WEB' },
-                  { id: 'logo_branding', label: 'LOGO & BRANDING' },
-                  { id: 'app', label: 'APP / GAME / EBOOK' },
-                  { id: 'server', label: 'SERVER' },
-                  { id: 'broadcast', label: 'BROADCAST' },
+                  { id: 'desktop', label: 'DESKTOP / PRINT', hint: 'Print, packaging, merch & commercial artwork' },
+                  { id: 'social_web', label: 'SOCIAL MEDIA & WEB', hint: 'Websites, online stores & social content' },
+                  { id: 'logo_branding', label: 'LOGO & BRANDING', hint: 'Wordmarks, logos & brand identity systems' },
+                  { id: 'app', label: 'APP / GAME / EBOOK', hint: 'Embedded in mobile apps, games & digital publications' },
+                  { id: 'server', label: 'SERVER', hint: 'Cloud tools, SaaS & on-demand design servers' },
+                  { id: 'broadcast', label: 'BROADCAST', hint: 'TV, film, streaming & video commercials' },
                 ].map((u) => {
                   const isActive = selectedUsages.includes(u.id);
                   const isDisabled = isCorporate;
+                  const categoryPrices = (prices as any)?.[u.id] || {};
+                  const minPrice = Object.values(categoryPrices).map(v => Number(v) || 0).filter(v => v > 0).sort((a, b) => a - b)[0];
 
                   return (
                     <div key={u.id} className="space-y-3">
                       <button onClick={() => toggleUsage(u.id)} disabled={isDisabled} 
-                        className={`vintage-btn w-full flex items-center justify-between py-5 px-6 transition-all duration-300 ${
+                        className={`vintage-btn w-full flex items-center justify-between py-5 px-6 transition-all duration-300 text-left ${
                           isDisabled ? 'opacity-10 cursor-not-allowed' : 
                           isActive ? 'bg-vintage-ink! text-vintage-background!' : 'bg-transparent border-vintage-ink/20'
                         }`}>
-                        <span className="text-[11px] font-bold tracking-[0.2em]">{u.label}</span>
-                        <Plus size={16} className={`transition-transform duration-500 ${isActive ? 'rotate-45' : 'opacity-40'}`} />
+                        <div className="flex flex-col gap-0.5 pr-4">
+                          <span className="text-[11px] font-bold tracking-[0.2em]">{u.label}</span>
+                          <span className={`text-[10px] normal-case font-serif italic tracking-normal ${isActive ? 'opacity-70' : 'opacity-50'}`}>{u.hint}</span>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          {minPrice ? <span className={`text-[10px] font-mono tracking-wider ${isActive ? 'opacity-80' : 'opacity-50'}`}>FROM ${minPrice}</span> : null}
+                          <Plus size={16} className={`transition-transform duration-500 ${isActive ? 'rotate-45' : 'opacity-40'}`} />
+                        </div>
                       </button>
                       
                       <AnimatePresence>
@@ -226,16 +237,20 @@ const CartCard: React.FC<CartCardProps> = ({
                             initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
                             className="flex flex-wrap gap-1 pl-4 border-l border-vintage-ink/10 overflow-hidden"
                           >
-                            {tierMap[u.id].map((t) => (
-                              <button key={t.key} onClick={() => handleTierSelect(u.id, t.key)}
-                                className={`vintage-btn font-sans! flex-1 min-w-35 py-3 px-2 text-[10px] font-bold tracking-wider transition-all duration-300 ${
-                                  selectedTiers[u.id] === t.key 
-                                  ? 'bg-vintage-ink! text-vintage-background! border-vintage-ink!' 
-                                  : 'bg-transparent border-vintage-ink/30 text-vintage-ink hover:bg-vintage-ink! hover:text-vintage-background!'
-                                }`}>
-                                {t.label}
-                              </button>
-                            ))}
+                            {tierMap[u.id].map((t) => {
+                              const tierVal = Number(categoryPrices[t.key]) || 0;
+                              return (
+                                <button key={t.key} onClick={() => handleTierSelect(u.id, t.key)}
+                                  className={`vintage-btn font-sans! flex-1 min-w-35 py-3 px-2 text-[10px] font-bold tracking-wider transition-all duration-300 ${
+                                    selectedTiers[u.id] === t.key 
+                                    ? 'bg-vintage-ink! text-vintage-background! border-vintage-ink!' 
+                                    : 'bg-transparent border-vintage-ink/30 text-vintage-ink hover:bg-vintage-ink! hover:text-vintage-background!'
+                                  }`}>
+                                  <span className="block">{t.label}</span>
+                                  {tierVal > 0 && <span className="block text-[9px] font-mono opacity-75 mt-0.5">${tierVal}</span>}
+                                </button>
+                              );
+                            })}
                           </motion.div>
                         )}
                       </AnimatePresence>
