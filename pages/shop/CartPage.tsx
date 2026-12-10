@@ -74,14 +74,14 @@ const CartPage: React.FC = () => {
           <X size={24} />
         </button>
 
-        <div className="p-8 md:p-12 pt-16 pb-16 overflow-y-auto max-h-[85vh] custom-scrollbar">
+        <div className="p-6 md:p-10 pt-10 pb-10 overflow-y-auto max-h-[88vh] custom-scrollbar">
           
           {/* HEADER SECTION (Sync with Checkout/Policy) */}
-          <div className="text-center mb-16 border-b border-vintage-ink/10 pb-12">
+          <div className="text-center mb-8 border-b border-vintage-ink/10 pb-6">
             <motion.p 
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="text-[9px] md:text-[11px] uppercase tracking-[0.3em] font-bold text-vintage-accent mb-4"
+              className="text-[9px] md:text-[11px] uppercase tracking-[0.3em] font-bold text-vintage-accent mb-2"
             >
               Transaction Review
             </motion.p>
@@ -89,7 +89,7 @@ const CartPage: React.FC = () => {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1 }}
-              className="text-4xl md:text-6xl font-display leading-tight tracking-tighter normal-case mb-6"
+              className="text-3xl md:text-5xl font-display leading-tight tracking-tighter normal-case mb-2"
             >
               Order Summary
             </motion.h1>
@@ -97,23 +97,23 @@ const CartPage: React.FC = () => {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2 }}
-              className="text-sm md:text-base italic text-vintage-ink/60 max-w-sm mx-auto leading-relaxed normal-case"
+              className="text-xs md:text-sm italic text-vintage-ink/60 max-w-sm mx-auto leading-relaxed normal-case"
             >
-              A final review of your selected assets before proceeding to the secure terminal.
+              Review your selected licenses before proceeding to secure checkout.
             </motion.p>
           </div>
 
           {/* ITEM LIST SECTION */}
           {cart.length > 0 ? (
             <>
-              <div className="space-y-4 mb-12 min-h-25">
+              <div className="space-y-4 mb-6">
                 {cart.map(item => (
                   <CartItem key={item.cartId} item={item} onRemove={removeFromCart} />
                 ))}
               </div>
               
               {/* TOTAL SECTION (Sync with Checkout) */}
-              <div className="border-t border-vintage-ink/20 pt-8 flex justify-between items-start mb-12">
+              <div className="border-t border-vintage-ink/20 pt-5 flex justify-between items-start mb-6">
                 <div className="flex flex-col">
                   <span className="text-[10px] font-bold tracking-[0.3em] text-vintage-accent uppercase">
                     Total Investment

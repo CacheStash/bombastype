@@ -5,14 +5,25 @@
 
 import React, { useEffect, useState, useReducer } from 'react';
 import { supabase } from '../../lib/supabase';
-import { Link } from 'react-router-dom';
-import { Download, FileText, History, ShieldCheck, Clock, ShoppingBag, Loader2 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Download, FileText, History, ShieldCheck, Clock, ShoppingBag, Loader2, Sparkles } from 'lucide-react';
 import { downloadMachineReducer, initialDownloadMachineState } from '../../lib/machines/downloadMachine';
+import { useCart } from '../../context/CartContext';
+import { getFontSlug } from '../../utils/fontCache';
+import { TRIAL_UPGRADE_CODE, TRIAL_UPGRADE_DISCOUNT } from '../../utils/promoSchedule';
 
 const MyFontsHistory = () => {
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [downloadMachine, dispatchDownload] = useReducer(downloadMachineReducer, initialDownloadMachineState);
+  const { setPendingPromoCode } = useCart();
+  const navigate = useNavigate();
+
+  const fullOwnedFontNames = new Set(
+    history
+      .filter((h) => h.download_type !== 'trial' && h.fonts?.name)
+      .map((h) => String(h.fonts.name).toLowerCase())
+  );
 
   useEffect(() => {
     fetchHistory();
@@ -174,6 +185,20 @@ const MyFontsHistory = () => {
                   <ShieldCheck size={16} />
                   VIEW LICENSE RECEIPT
                 </Link>
+
+                {item.download_type === 'trial' && item.fonts?.name && !fullOwnedFontNames.has(String(item.fonts.name).toLowerCase()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingPromoCode(TRIAL_UPGRADE_CODE);
+                      navigate(`/font/${getFontSlug({ name: item.fonts.name })}`);
+                    }}
+                    className="w-full py-3 px-4 border border-vintage-accent bg-vintage-accent/10 hover:bg-vintage-accent hover:text-vintage-paper text-vintage-accent text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Sparkles size={14} />
+                    Upgrade to Commercial ({TRIAL_UPGRADE_DISCOUNT}% OFF)
+                  </button>
+                )}
               </div>
 
             </div>

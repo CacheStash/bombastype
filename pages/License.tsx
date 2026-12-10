@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { supabase } from '../lib/supabase';
 import { InContextCardWrapper, InContextAddSectionButton } from '../components/admin/InContextCardWrapper';
@@ -141,6 +142,77 @@ const License: React.FC = () => {
       {/* HR Line */}
       <hr className="w-full border-vintage-ink/30 mb-6 md:mb-8" />
 
+      {/* Quick Matcher: Which License Do I Need? */}
+      <section className="mb-14 md:mb-20 relative z-10 px-4 md:px-8 lg:px-12 max-w-[1720px] mx-auto">
+        <div className="border border-vintage-ink/20 bg-white/50 p-6 md:p-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-vintage-ink/15 pb-5 mb-6">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-vintage-accent block mb-1">
+                Quick License Matcher
+              </span>
+              <h3 className="text-2xl md:text-4xl font-display tracking-tight text-vintage-ink">
+                Which License Do I Need?
+              </h3>
+            </div>
+            <Link
+              to="/contact"
+              className="text-xs font-bold uppercase tracking-widest text-vintage-accent hover:text-vintage-ink underline"
+            >
+              Need a Custom or Exclusive Buyout? Contact Us →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 font-sans">
+            {[
+              {
+                scenario: 'Print, packaging, posters & client artwork',
+                tier: 'Desktop / Print',
+                note: 'Covers commercial print, merchandise & static graphics. Does not include client logos or websites.',
+              },
+              {
+                scenario: 'Company logo, wordmark or brand identity',
+                tier: 'Logo & Branding (Most Popular)',
+                note: 'Required whenever the typeface is used in a logo, wordmark, or trademarked brand identity.',
+              },
+              {
+                scenario: 'Websites, online stores & monetized YouTube/TikTok',
+                tier: 'Social Media & Web',
+                note: 'Covers @font-face web embedding and monetized social/video channel graphics.',
+              },
+              {
+                scenario: 'Small business needing logo + print + website',
+                tier: 'Small Brand Preset',
+                note: 'Combines Desktop, Logo & Branding, and Web/Social in one streamlined commercial package.',
+              },
+              {
+                scenario: 'Mobile apps, games, SaaS servers & TV/film ads',
+                tier: 'App / Server / Broadcast',
+                note: 'Dedicated rights for software embedding, cloud generators, and regional/worldwide broadcast.',
+              },
+              {
+                scenario: 'Enterprise-wide unlimited usage across all media',
+                tier: 'Corporate All-in-One',
+                note: 'Unlimited seats, worldwide web, logos, apps, servers & broadcast — or request an exclusive buyout.',
+              },
+            ].map((card) => (
+              <div key={card.tier} className="p-4 border border-vintage-ink/15 bg-vintage-paper/60 flex flex-col justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-vintage-accent block mb-1">
+                    {card.tier}
+                  </span>
+                  <p className="text-sm font-bold text-vintage-ink leading-snug mb-1.5">
+                    {card.scenario}
+                  </p>
+                  <p className="text-xs text-vintage-ink/70 leading-relaxed">
+                    {card.note}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Content Section */}
       <div className="space-y-6 text-base md:text-lg leading-relaxed text-vintage-ink">
         {children}
@@ -161,6 +233,77 @@ const License: React.FC = () => {
         <motion.p className="text-base md:text-lg lg:text-xl italic text-vintage-ink leading-relaxed">
           Clear Additive Terms for Creative Freedom
         </motion.p>
+      </section>
+
+      {/* Quick Matcher: Which License Do I Need? */}
+      <section className="mb-14 md:mb-20 relative z-10 px-4 md:px-8 lg:px-12 max-w-[1720px] mx-auto">
+        <div className="border border-vintage-ink/20 bg-white/50 p-6 md:p-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-vintage-ink/15 pb-5 mb-6">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-vintage-accent block mb-1">
+                Quick License Matcher
+              </span>
+              <h3 className="text-2xl md:text-4xl font-display tracking-tight text-vintage-ink">
+                Which License Do I Need?
+              </h3>
+            </div>
+            <Link
+              to="/contact"
+              className="text-xs font-bold uppercase tracking-widest text-vintage-accent hover:text-vintage-ink underline"
+            >
+              Need a Custom or Exclusive Buyout? Contact Us →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 font-sans">
+            {[
+              {
+                scenario: 'Print, packaging, posters & client artwork',
+                tier: 'Desktop / Print',
+                note: 'Covers commercial print, merchandise & static graphics. Does not include client logos or websites.',
+              },
+              {
+                scenario: 'Company logo, wordmark or brand identity',
+                tier: 'Logo & Branding (Most Popular)',
+                note: 'Required whenever the typeface is used in a logo, wordmark, or trademarked brand identity.',
+              },
+              {
+                scenario: 'Websites, online stores & monetized YouTube/TikTok',
+                tier: 'Social Media & Web',
+                note: 'Covers @font-face web embedding and monetized social/video channel graphics.',
+              },
+              {
+                scenario: 'Small business needing logo + print + website',
+                tier: 'Small Brand Preset',
+                note: 'Combines Desktop, Logo & Branding, and Web/Social in one streamlined commercial package.',
+              },
+              {
+                scenario: 'Mobile apps, games, SaaS servers & TV/film ads',
+                tier: 'App / Server / Broadcast',
+                note: 'Dedicated rights for software embedding, cloud generators, and regional/worldwide broadcast.',
+              },
+              {
+                scenario: 'Enterprise-wide unlimited usage across all media',
+                tier: 'Corporate All-in-One',
+                note: 'Unlimited seats, worldwide web, logos, apps, servers & broadcast — or request an exclusive buyout.',
+              },
+            ].map((card) => (
+              <div key={card.tier} className="p-4 border border-vintage-ink/15 bg-vintage-paper/60 flex flex-col justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-vintage-accent block mb-1">
+                    {card.tier}
+                  </span>
+                  <p className="text-sm font-bold text-vintage-ink leading-snug mb-1.5">
+                    {card.scenario}
+                  </p>
+                  <p className="text-xs text-vintage-ink/70 leading-relaxed">
+                    {card.note}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* Content Section */}

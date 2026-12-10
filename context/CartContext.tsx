@@ -1,5 +1,8 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase'; // Pastikan path ke client supabase benar
+
+const CART_STORAGE_KEY = 'bombastype_cart_v1';
+const PROMO_STORAGE_KEY = 'bombastype_pending_promo_v1';
 
 export interface CartItem {
   cartId: string; // ID unik untuk setiap baris di keranjang
@@ -33,14 +36,49 @@ interface CartContextType {
 
   // New Validation Logic
   checkExistingTrials: (email: string) => Promise<string[]>;
+
+  // 1-Click Promo Auto-Apply
+  pendingPromoCode: string | null;
+  setPendingPromoCode: (code: string | null) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(CART_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (_) {}
+    return [];
+  });
+  const [pendingPromoCode, setPendingPromoCodeState] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(PROMO_STORAGE_KEY) || null;
+    } catch (_) {
+      return null;
+    }
+  });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedFont, setSelectedFont] = useState<any>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch (_) {}
+  }, [cart]);
+
+  const setPendingPromoCode = (code: string | null) => {
+    const clean = code ? code.trim().toUpperCase() : null;
+    setPendingPromoCodeState(clean);
+    try {
+      if (clean) localStorage.setItem(PROMO_STORAGE_KEY, clean);
+      else localStorage.removeItem(PROMO_STORAGE_KEY);
+    } catch (_) {}
+  };
 
   const openConfigurator = (font: any) => {
     // Gunakan spread operator untuk memastikan state mendapat objek baru 
@@ -102,7 +140,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <CartContext.Provider value={{ 
       cart, addToCart, removeFromCart, clearCart, cartCount: cart.length, 
       isModalOpen, selectedFont, openConfigurator, closeConfigurator,
-      checkExistingTrials // Register fungsi baru ke provider
+      checkExistingTrials, // Register fungsi baru ke provider
+      pendingPromoCode, setPendingPromoCode
     }}>
       {children}
     </CartContext.Provider>

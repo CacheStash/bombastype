@@ -13,10 +13,13 @@ import { User } from '@supabase/supabase-js';
 import { motion } from 'framer-motion';
 import { calculateAffiliateMilestone, getClaimedMilestones, markMilestoneClaimed } from '../../utils/affiliateMilestone';
 import { checkoutMachineReducer, initialCheckoutMachineState } from '../../lib/machines/checkoutMachine';
+import { getActiveStorePromo, matchBuiltInPromoCode, TRIAL_UPGRADE_CODE, TRIAL_UPGRADE_DISCOUNT } from '../../utils/promoSchedule';
+import { getFontSlug } from '../../utils/fontCache';
 
 const Checkout: React.FC = () => {
-  const { cart, clearCart, checkExistingTrials } = useCart();
+  const { cart, clearCart, checkExistingTrials, pendingPromoCode, setPendingPromoCode } = useCart();
   const navigate = useNavigate();
+  const activeStorePromo = useMemo(() => getActiveStorePromo(), []);
 
   // --- DETERMINISTIC STATE MACHINE ---
   const [machine, dispatchMachine] = useReducer(checkoutMachineReducer, initialCheckoutMachineState);
@@ -196,16 +199,26 @@ const Checkout: React.FC = () => {
   }, [email, cart, checkExistingTrials]);
 
   // --- COUPON HANDLERS ---
-  const handleApplyCoupon = async () => {
-    if (!couponCodeInput.trim()) return;
-    setIsApplyingCoupon(true);
-    setCouponMessage(null);
-    
+  const applyCouponByCode = async (rawCode: string) => {
+    const cleanCode = rawCode.trim().toUpperCase();
+    if (!cleanCode) return;
+    dispatchMachine({ type: 'START_COUPON' });
+
     try {
+      // 1. Check active annual auto-promo or built-in trial upgrade code first
+      const builtIn = matchBuiltInPromoCode(cleanCode);
+      if (builtIn) {
+        const successText = `${builtIn.label.toUpperCase()}: ${builtIn.discount_value}% OFF APPLIED`;
+        dispatchMachine({ type: 'COUPON_SUCCESS', coupon: builtIn, message: successText });
+        setCouponCodeInput(builtIn.code);
+        setPendingPromoCode(builtIn.code);
+        return;
+      }
+
       const { data: coupon, error } = await supabase
         .from('coupons')
         .select('*')
-        .ilike('code', couponCodeInput.trim())
+        .ilike('code', cleanCode)
         .eq('is_active', true)
         .single();
 
@@ -242,20 +255,31 @@ const Checkout: React.FC = () => {
         }
       }
 
-      const successText = `TOKEN APPLIED: ${coupon.discount_type === 'percentage' ? coupon.discount_value + '% OFF' : '$' + coupon.discount_value + ' OFF'}`;
+      const successText = `PROMO APPLIED: ${coupon.discount_type === 'percentage' ? coupon.discount_value + '% OFF' : '$' + coupon.discount_value + ' OFF'}`;
       dispatchMachine({ type: 'COUPON_SUCCESS', coupon, message: successText });
     } catch (err: any) {
-      let msg = "INVALID COUPON CODE";
+      let msg = "INVALID PROMO CODE";
       if (err.message === "SELF_COUPON_NOT_ALLOWED") msg = "YOU CANNOT USE YOUR OWN AFFILIATE PROMO CODE";
-      else if (err.message === "COUPON_EXPIRED") msg = "THIS COUPON HAS EXPIRED OR IS NOT YET ACTIVE";
-      else if (err.message === "COUPON_USAGE_LIMIT_REACHED") msg = "COUPON USAGE LIMIT HAS BEEN REACHED";
+      else if (err.message === "COUPON_EXPIRED") msg = "THIS PROMO CODE HAS EXPIRED OR IS NOT YET ACTIVE";
+      else if (err.message === "COUPON_USAGE_LIMIT_REACHED") msg = "PROMO CODE USAGE LIMIT HAS BEEN REACHED";
       dispatchMachine({ type: 'COUPON_ERROR', message: msg });
     }
   };
 
+  const handleApplyCoupon = () => applyCouponByCode(couponCodeInput);
+
+  // Auto-apply pending 1-click promo code when arriving at Checkout with paid items
+  useEffect(() => {
+    if (total > 0 && pendingPromoCode && !appliedCoupon && !isPaid) {
+      setCouponCodeInput(pendingPromoCode);
+      applyCouponByCode(pendingPromoCode);
+    }
+  }, [total, pendingPromoCode, appliedCoupon, isPaid]);
+
   const handleRemoveCoupon = () => {
     dispatchMachine({ type: 'REMOVE_COUPON' });
     setCouponCodeInput('');
+    setPendingPromoCode(null);
   };
 
   // --- PURCHASE SUCCESS HANDLER ---
@@ -302,13 +326,13 @@ const Checkout: React.FC = () => {
         ).select();
       }
 
-      if (appliedCoupon) {
+      if (appliedCoupon && !appliedCoupon.isBuiltIn) {
         try {
           await supabase.rpc('increment_coupon_usage', { p_coupon_id: appliedCoupon.id });
         } catch (_) {
           await supabase
             .from('coupons')
-            .update({ used_count: appliedCoupon.used_count + 1 })
+            .update({ used_count: (appliedCoupon.used_count || 0) + 1 })
             .eq('id', appliedCoupon.id);
         }
       } else if (creatorMilestone) {
@@ -317,6 +341,7 @@ const Checkout: React.FC = () => {
       
       dispatchMachine({ type: 'SETTLEMENT_SUCCESS', orderId: finalOrderId, items: [...cart] });
       clearCart();
+      setPendingPromoCode(null);
     } catch (err: any) {
       dispatchMachine({ type: 'SETTLEMENT_ERROR', message: err.message });
       alert("ERROR: " + err.message);
@@ -429,22 +454,22 @@ const Checkout: React.FC = () => {
         {/* MAIN RECEIPT CONTENT */}
         <div className="w-full max-w-5xl border border-vintage-ink/10 relative flex flex-col items-center overflow-hidden print:border-none bg-vintage-paper/50 shadow-none">
 
-          <div className="w-full p-8 md:p-16 pt-20 pb-20">
+          <div className="w-full p-6 md:p-12 pt-10 pb-12">
             {/* Header: BOMBASTYPE */}
-            <section className="text-center mb-16 md:mb-24 max-w-3xl mx-auto relative z-10 px-4 pt-12">
+            <section className="text-center mb-10 md:mb-14 max-w-3xl mx-auto relative z-10 px-4 pt-2">
               <motion.p 
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="text-[9px] md:text-[11px] uppercase tracking-[0.3em] font-bold text-vintage-accent mb-4"
+                className="text-[9px] md:text-[11px] uppercase tracking-[0.3em] font-bold text-vintage-accent mb-3"
               >
-                Official Payment & Asset Receipt
+                Secure Foundry Checkout
               </motion.p>
               
               <motion.h1 
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 }}
-                className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-display mb-6 leading-tight"
+                className="text-4xl sm:text-5xl md:text-6xl font-display mb-4 leading-tight"
               >
                 BombasType
               </motion.h1>
@@ -453,10 +478,9 @@ const Checkout: React.FC = () => {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2 }}
-                className="text-base md:text-lg lg:text-xl italic text-vintage-ink/60 mb-6 leading-relaxed normal-case"
+                className="text-sm md:text-base italic text-vintage-ink/65 mb-2 leading-relaxed normal-case"
               >
-                Typography is an investment in identity. <br className="hidden md:block" /> 
-                Your access to the archive is now secured and permanently recorded.
+                Instant download with your official commercial license certificate and 24/7 library access.
               </motion.p>
             </section>
 
@@ -562,14 +586,29 @@ const Checkout: React.FC = () => {
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between">
-                      <span className="text-[9px] font-bold tracking-[0.3em] uppercase text-vintage-accent flex items-center gap-2">
-                        <Tag size={14} /> BARGAIN / PROMO TOKEN
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold tracking-[0.25em] uppercase text-vintage-accent flex items-center gap-2">
+                        <Tag size={14} /> Promo / Discount Code
                       </span>
-                      <span className="text-[8px] font-bold tracking-widest text-vintage-ink/40 uppercase italic">
-                        Claim Negotiated Deal*
+                      <span className="text-[10px] font-sans text-vintage-ink/55 normal-case italic">
+                        Applies to all commercial &amp; corporate licenses
                       </span>
                     </div>
+
+                    {!appliedCoupon && !creatorMilestone && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-white/70 border border-vintage-ink/15 text-xs font-sans">
+                        <span className="text-vintage-ink/85">
+                          <strong className="text-vintage-accent">{activeStorePromo.title}:</strong> Save {activeStorePromo.discountPercent}% with code <code className="font-mono font-bold text-vintage-ink">{activeStorePromo.code}</code>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => applyCouponByCode(activeStorePromo.code)}
+                          className="px-3 py-1 bg-vintage-ink text-vintage-paper text-[10px] font-bold uppercase tracking-widest hover:opacity-90 cursor-pointer"
+                        >
+                          1-Click Apply
+                        </button>
+                      </div>
+                    )}
 
                     <div className="flex gap-3">
                       <input 
@@ -606,10 +645,10 @@ const Checkout: React.FC = () => {
                   </div>
                 )}
 
-                {/* 00. PURCHASER INFO */}
-                <div className="p-8 border border-vintage-accent/30 bg-vintage-accent/5">
-                  <div className="flex items-center justify-between mb-6">
-                    <label className="block text-[10px] font-bold tracking-[0.3em] text-vintage-accent italic">00. PROVIDE_PURCHASER_INFO*</label>
+                {/* PURCHASER INFO */}
+                <div className="p-6 md:p-8 border border-vintage-ink/20 bg-vintage-accent/5">
+                  <div className="flex items-center justify-between gap-2 mb-5">
+                    <label className="block text-xs font-bold tracking-[0.22em] text-vintage-accent uppercase">Purchaser &amp; License Holder Details</label>
                     {Boolean(user) && (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-vintage-ink text-vintage-paper text-[9px] font-bold tracking-wider uppercase font-sans">
                         <Lock size={11} className="text-vintage-accent" /> Account Locked
@@ -677,18 +716,15 @@ const Checkout: React.FC = () => {
                   )}
                 </div>
 
-                {/* DELIVERY PROTOCOL */}
-                <div className="p-8 border border-vintage-ink/10 space-y-8 bg-vintage-ink/3">
-                  <div className="space-y-6">
-                    <h4 className="text-[12px] md:text-sm font-bold tracking-[0.3em] flex items-center gap-3 text-vintage-accent">
-                      <ShieldCheck size={18} /> ASSET_DELIVERY_PROTOCOL:
+                {/* DELIVERY INFO */}
+                <div className="p-6 md:p-8 border border-vintage-ink/15 space-y-6 bg-vintage-ink/3">
+                  <div className="space-y-3">
+                    <h4 className="text-xs md:text-sm font-bold tracking-[0.22em] uppercase flex items-center gap-2.5 text-vintage-accent">
+                      <ShieldCheck size={17} /> Instant Delivery &amp; Library Access
                     </h4>
-                    <div className="text-sm md:text-base font-medium leading-relaxed text-vintage-ink/90 normal-case italic space-y-5">
+                    <div className="text-sm font-normal leading-relaxed text-vintage-ink/85 normal-case space-y-2 font-sans">
                       <p>
-                        Files for <span className="bg-vintage-ink text-vintage-background px-2 py-0.5 not-italic font-bold">PAID PURCHASES</span> are delivered via secure links to your email through our backup server.
-                      </p>
-                      <p>
-                        Your <span className="text-vintage-ink underline uppercase not-italic font-bold tracking-tight">User Dashboard Vault</span> remains the ultimate secure fortress for 24/7 access.
+                        Your font package (OTF + official commercial license certificate) is available for immediate download right after payment, and permanently stored in your <strong>User Dashboard</strong>.
                       </p>
                     </div>
                   </div>
@@ -805,6 +841,43 @@ const Checkout: React.FC = () => {
                       <Download size={16} /> DOWNLOAD_{item.name.replace(/\s+/g, '_').toUpperCase()}{Number(item.price) === 0 ? '_TRIAL' : ''}_ZIP
                     </button>
                   ))}
+                  {/* ZERO-GAS TRIAL-TO-COMMERCIAL UPGRADE OFFER */}
+                  {purchasedItems.length > 0 && purchasedItems.every(item => Number(item.price) === 0) && (
+                    <div className="mt-6 p-6 border border-vintage-accent/40 bg-vintage-paper text-left space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-vintage-ink/15 pb-3">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-vintage-accent block">
+                            Personal Evaluation Only
+                          </span>
+                          <h5 className="text-xl font-display text-vintage-ink">
+                            Ready for Commercial or Client Work? Save {TRIAL_UPGRADE_DISCOUNT}%
+                          </h5>
+                        </div>
+                        <span className="font-mono text-xs font-bold px-3 py-1 bg-vintage-ink text-vintage-paper w-fit">
+                          CODE: {TRIAL_UPGRADE_CODE}
+                        </span>
+                      </div>
+                      <p className="text-xs font-sans text-vintage-ink/80 leading-relaxed normal-case">
+                        This trial build is strictly for personal testing and internal client mockups. When your project or client approves the design, upgrade to a full commercial, logo, or brand license with <strong>{TRIAL_UPGRADE_DISCOUNT}% OFF</strong> — including full OpenType alternates and VIP Canvas Studio access.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {purchasedItems.map((item) => (
+                          <button
+                            key={`upgrade-${item.cartId}`}
+                            type="button"
+                            onClick={() => {
+                              setPendingPromoCode(TRIAL_UPGRADE_CODE);
+                              navigate(`/font/${getFontSlug({ name: item.name, id: item.id })}`);
+                            }}
+                            className="vintage-btn btn-reverse px-5 py-2.5 text-[10px] font-bold uppercase tracking-widest cursor-pointer"
+                          >
+                            Upgrade {item.name} ({TRIAL_UPGRADE_DISCOUNT}% OFF) →
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* FONT CANVAS USER VAULT PERKS */}
                   {purchasedItems.some(item => Number(item.price) > 0) && (
                     <div className="mt-8 p-6 md:p-8 border-2 border-vintage-ink bg-vintage-background/80 text-left space-y-4">
@@ -854,7 +927,7 @@ const Checkout: React.FC = () => {
           <div className="h-4 w-full bg-vintage-ink/5" />
         </div>
         
-        <div className="mt-12 text-[10px] font-bold tracking-[0.5em] text-vintage-accent uppercase">** End of Archive Record **</div>
+        <div className="mt-10 text-[10px] font-bold tracking-[0.35em] text-vintage-ink/50 uppercase">BombasType Foundry — Official Order Receipt</div>
       </div>
     </PayPalScriptProvider>
   );

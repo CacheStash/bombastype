@@ -12,6 +12,7 @@ import Navbar from './components/Navbar';
 import BackToTop from './components/BackToTop';
 import Footer from './components/Footer';
 import CartCard from './components/CartCard';
+import StickyPromoBar from './components/StickyPromoBar';
 import ContextMenu from './components/ContextMenu';
 import { CartProvider, useCart } from './context/CartContext';
 import { AdminProvider } from './context/AdminContext';
@@ -80,12 +81,17 @@ const ScrollToHash = () => {
         !(navigator as any).webdriver
       ) {
         sessionStorage.setItem('visit_src_tracked', '1');
-        fetch('/api/track-visit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ source: resolvedSource || 'direct' }),
-          keepalive: true
-        }).catch(() => {});
+        const payload = JSON.stringify({ source: resolvedSource || 'direct' });
+        if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+          navigator.sendBeacon('/api/track-visit', new Blob([payload], { type: 'application/json' }));
+        } else {
+          fetch('/api/track-visit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+            keepalive: true
+          }).catch(() => {});
+        }
       }
     } catch (_) {}
   }, [search, pathname]);
@@ -99,8 +105,10 @@ const ScrollToHash = () => {
           element.scrollIntoView({ behavior: 'smooth' });
         }, 100);
       }
+    } else if (!pathname.startsWith('/cart')) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, [hash]);
+  }, [hash, pathname]);
   return null;
 };
 
@@ -360,6 +368,7 @@ const App: React.FC = () => {
               <ContextMenu />
 
               {!isNavActive && <BackToTop />}
+              {!isNavActive && <StickyPromoBar />}
               {!isNavActive && (
                 <Suspense fallback={null}>
                   <LicenseAssistant />

@@ -138,8 +138,8 @@ const PromotionsManager: React.FC<PromotionsManagerProps> = ({ onNavigateTab }) 
 
       const { data: history } = await supabase
         .from('font_history')
-        .select('user_id, transaction_id, created_at')
-        .order('created_at', { ascending: false });
+        .select('user_id, transaction_id, download_date')
+        .order('download_date', { ascending: false });
 
       if (buyers && buyers.length > 0) {
         const buyerMap: Record<string, { email: string, name: string }> = {};

@@ -5969,7 +5969,12 @@ ${fontUrls}
         licenseBody += `2. You may not sell, rent, sublicense, or redistribute the font files.\n`;
         licenseBody += `3. The font software remains the sole property of Bombastype.\n\n`;
 
-        if (!isTrial) {
+        if (isTrial) {
+          licenseBody += `COMMERCIAL UPGRADE OFFER (15% OFF):\n`;
+          licenseBody += `Ready to use ${displayFontName} for client work, logos, websites, or commercial products?\n`;
+          licenseBody += `Use code TRIAL15 at checkout for 15% OFF any commercial, brand, or corporate license:\n`;
+          licenseBody += `https://bombastype.com/fonts\n\n`;
+        } else {
           licenseBody += `FONT CANVAS ACCESS (CREATOR PERKS):\n`;
           licenseBody += `Your verified commercial license unlocks VIP access to Font Canvas:\n`;
           licenseBody += `• Portal Link : https://canvas.bombastype.com\n`;

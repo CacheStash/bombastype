@@ -36,10 +36,12 @@ const WebAnalytics: React.FC = () => {
   const [timeRange, setTimeRange] = useState<'7' | '14' | '30'>('7');
 
   useEffect(() => {
-    fetchAnalytics();
+    const controller = new AbortController();
+    fetchAnalytics(controller.signal);
+    return () => controller.abort();
   }, [timeRange]);
 
-  const fetchAnalytics = async () => {
+  const fetchAnalytics = async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
@@ -51,6 +53,8 @@ const WebAnalytics: React.FC = () => {
       }
 
       const res = await fetch(`/api/admin/analytics?days=${timeRange}`, {
+        cache: 'no-store',
+        signal,
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -138,9 +142,10 @@ const WebAnalytics: React.FC = () => {
         }
       });
     } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       setError(err.message || 'Failed to load Cloudflare Analytics data');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   };
 
@@ -167,7 +172,7 @@ const WebAnalytics: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={fetchAnalytics}
+            onClick={() => fetchAnalytics()}
             disabled={loading}
             className="flex items-center gap-2 px-4 py-1.5 text-xs font-bold border border-vintage-ink bg-vintage-paper hover:bg-vintage-ink hover:text-vintage-paper active:scale-[0.97] transition-all cursor-pointer select-none disabled:opacity-50"
           >

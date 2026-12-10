@@ -362,19 +362,23 @@ const FontDetail: React.FC = () => {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex flex-col gap-2.5 mb-5">
+              <div className="flex flex-col gap-2.5 mb-4">
                 <button 
-                  onClick={() => openConfigurator({ ...font, trialFileUrl: font.trial_file_url, activeDiscount: activePromo?.discount_percent || 0, directCheckout: true })}
+                  onClick={() => openConfigurator({ ...font, trialFileUrl: font.trial_file_url, activeDiscount: activePromo?.discount_percent || 0, directCheckout: false })}
                   className="vintage-btn btn-reverse py-3.5 px-6 text-xs tracking-[0.25em] w-full flex items-center justify-center gap-3 group font-bold"
                 >
                   BUY FULL LICENSE <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
                 </button>
+
+                <p className="text-[10px] font-sans text-vintage-ink/70 text-center leading-snug py-0.5">
+                  Instant Download · Commercial License Certificate · VIP Canvas Studio Access
+                </p>
                 
                 <button 
-                  onClick={() => openConfigurator({ ...font, trialFileUrl: font.trial_file_url, initialOption: 'trial' })}
-                  className="vintage-btn py-3 px-6 text-[10px] tracking-[0.25em] w-full border-vintage-ink/20 flex items-center justify-center gap-2.5 group"
+                  onClick={() => openConfigurator({ ...font, trialFileUrl: font.trial_file_url, initialOption: 'trial', directCheckout: false })}
+                  className="vintage-btn py-2.5 px-6 text-[10px] tracking-[0.2em] w-full border-vintage-ink/15 text-vintage-ink/70 hover:text-vintage-ink flex items-center justify-center gap-2 group"
                 >
-                  <Download size={13} className="group-hover:translate-y-0.5 transition-transform" /> DOWNLOAD FREE TRIAL
+                  <Download size={12} className="group-hover:translate-y-0.5 transition-transform" /> Download Free Trial (Personal Only)
                 </button>
               </div>
 
