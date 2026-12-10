@@ -12,7 +12,6 @@ import Navbar from './components/Navbar';
 import BackToTop from './components/BackToTop';
 import Footer from './components/Footer';
 import CartCard from './components/CartCard';
-import StickyPromoBar from './components/StickyPromoBar';
 import ContextMenu from './components/ContextMenu';
 import { CartProvider, useCart } from './context/CartContext';
 import { AdminProvider } from './context/AdminContext';
@@ -294,7 +293,6 @@ const App: React.FC = () => {
             {/* Heritage Design: Global Ornate Container (Murni ornate-border sesuai index.css) */}
             <div className="w-full max-w-[1840px] ornate-border bg-vintage-paper shadow-2xl relative flex flex-col">
               
-              <StickyPromoBar />
               <Navbar onStateChange={setIsNavActive} />
               
               <main className="grow relative z-10">

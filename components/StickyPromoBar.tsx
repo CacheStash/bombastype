@@ -42,7 +42,7 @@ const StickyPromoBar: React.FC = () => {
       aria-label="Active Store Offer"
     >
       <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pr-6 text-[11px] font-sans">
-        <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.16em] text-vintage-accent">
+        <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.16em] text-amber-300">
           <Tag size={12} /> {promo.discountPercent}% OFF · {promo.title}
         </span>
         <span className="text-vintage-paper/80 hidden sm:inline">

@@ -12,6 +12,7 @@ import { supabase } from '../lib/supabase';
 import { getCanvasUrlWithSession } from '../lib/canvasSession';
 import { openFontopsyWithAuth } from '../lib/fontopsySession';
 import { User as SupabaseUser } from '@supabase/supabase-js';
+import StickyPromoBar from './StickyPromoBar';
 
 interface NavbarProps {
   onStateChange?: (isActive: boolean) => void;
@@ -633,6 +634,7 @@ const Navbar = ({ onStateChange }: NavbarProps) => {
             </motion.div>
           )}
         </AnimatePresence>
+        <StickyPromoBar />
       </nav>
     </>
   );
