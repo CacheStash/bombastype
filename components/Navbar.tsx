@@ -180,12 +180,12 @@ const Navbar = ({ onStateChange }: NavbarProps) => {
       </motion.div>
 
       {/* 2. NAVIGATION BAR */}
-      <nav className={`w-full sticky top-0 z-100 transition-colors duration-300 py-2 ${
+      <nav className={`w-full sticky top-0 z-100 transition-colors duration-300 ${
         isScrolled 
           ? "bg-vintage-paper border-b border-vintage-ink" 
           : "bg-vintage-paper border-y border-vintage-ink"
       }`}>
-        <div className="flex items-center px-4 md:px-8 lg:px-12 w-full mx-auto h-8">
+        <div className="flex items-center px-4 md:px-8 lg:px-12 w-full mx-auto py-2.5">
           
           {/* SISI KIRI: LOGO (Mode Floating) & Menu Mobile */}
           <div className="flex-none flex items-center">

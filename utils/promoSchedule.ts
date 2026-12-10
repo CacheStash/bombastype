@@ -228,6 +228,19 @@ function generateEventsForYear(year: number): ComputedPromoEvent[] {
   return events;
 }
 
+const NATURAL_MERGE_PAIRS: Array<[string, string]> = [
+  ['Black Friday', 'Cyber Monday'],
+  ['Christmas', 'Year-End'],
+  ['Christmas', 'New Year'],
+  ['Year-End', 'New Year'],
+];
+
+function isNaturalPair(a: string, b: string): boolean {
+  return NATURAL_MERGE_PAIRS.some(
+    ([x, y]) => (a === x && b === y) || (a === y && b === x)
+  );
+}
+
 function buildMergedClusters(referenceYear: number, now: Date): ScheduledPromoCluster[] {
   const raw = [
     ...generateEventsForYear(referenceYear - 1),
@@ -254,11 +267,19 @@ function buildMergedClusters(referenceYear: number, now: Date): ScheduledPromoCl
 
   const nowMs = now.getTime();
   return groups.map((g) => {
-    const sortedByDiscount = [...g.events].sort((a, b) => b.discountPercent - a.discountPercent);
-    const primary = sortedByDiscount[0];
+    const sortedByPriority = [...g.events].sort((a, b) => {
+      if (b.discountPercent !== a.discountPercent) return b.discountPercent - a.discountPercent;
+      const aDur = a.end.getTime() - a.start.getTime();
+      const bDur = b.end.getTime() - b.start.getTime();
+      return bDur - aDur;
+    });
+    const primary = sortedByPriority[0];
     const distinctNames = g.events.map((e) => e.shortName);
-    const isMerged = distinctNames.length >= 2;
-    const title = isMerged ? `${distinctNames.slice(0, 2).join(' & ')} Sale` : primary.name;
+    const hasNaturalMerge =
+      distinctNames.length >= 2 && isNaturalPair(distinctNames[0], distinctNames[1]);
+    const title = hasNaturalMerge
+      ? `${distinctNames[0]} & ${distinctNames[1]} Sale`
+      : primary.name;
     const status: 'active' | 'upcoming' | 'past' =
       nowMs >= g.start.getTime() && nowMs <= g.end.getTime()
         ? 'active'
@@ -273,7 +294,7 @@ function buildMergedClusters(referenceYear: number, now: Date): ScheduledPromoCl
       discountPercent: primary.discountPercent,
       start: g.start,
       end: g.end,
-      isMerged,
+      isMerged: hasNaturalMerge,
       sourceEvents: distinctNames,
       status,
     };
@@ -305,6 +326,13 @@ export function getActiveStorePromo(now: Date = new Date()): ActiveStorePromo {
 
   const startOfMonth = makeDate(now.getFullYear(), now.getMonth() + 1, 1);
   const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+  const nextUpcoming = clusters.find((c) => c.status === 'upcoming');
+  const dayBeforeNext = nextUpcoming ? addDays(nextUpcoming.start, -1, true) : null;
+  const gapEnd =
+    dayBeforeNext && dayBeforeNext.getTime() >= now.getTime() && dayBeforeNext.getTime() < endOfMonth.getTime()
+      ? dayBeforeNext
+      : endOfMonth;
+
   return {
     id: 'default-foundry-15',
     title: 'Foundry Special Offer',
@@ -313,9 +341,9 @@ export function getActiveStorePromo(now: Date = new Date()): ActiveStorePromo {
     discountPercent: DEFAULT_DISCOUNT,
     isDefaultFallback: true,
     isMerged: false,
-    endsLabel: `Ends ${formatShortDate(endOfMonth)}`,
+    endsLabel: `Ends ${formatShortDate(gapEnd)}`,
     startDateISO: startOfMonth.toISOString(),
-    endDateISO: endOfMonth.toISOString(),
+    endDateISO: gapEnd.toISOString(),
   };
 }
 
