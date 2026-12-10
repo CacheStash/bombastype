@@ -1,20 +1,18 @@
 /**
- * Deterministic Annual Store Promo Schedule Engine
- * - Evaluates annual foundry events automatically without manual campaign toggling
+ * Deterministic Global Annual Store Promo Schedule Engine (Bombastype)
+ * - 100% offline/pure JS computation (zero external API keys, rate limits, or latency)
+ * - Includes Global Fixed, Floating Gregorian (Black Friday / Cyber Monday),
+ *   and Hijri Lunar events (Ramadan & Eid al-Fitr via Intl islamic-umalqura)
  * - Auto-merges overlapping or adjacent events (<= 3 days apart) into 1 unified promo
- * - Falls back to a 15% OFF default commercial offer during gaps between events
- * - Zero Worker/DB polling overhead
+ * - Falls back to 15% OFF default offer during gaps between events
  */
 
-export interface AnnualPromoEvent {
+export interface ComputedPromoEvent {
   id: string;
   name: string;
   shortName: string;
-  /** 1-indexed month (1-12) and day (1-31) */
-  startMonth: number;
-  startDay: number;
-  endMonth: number;
-  endDay: number;
+  start: Date;
+  end: Date;
   discountPercent: number;
   codeSuffix: string;
 }
@@ -26,226 +24,318 @@ export interface ActiveStorePromo {
   code: string;
   discountPercent: number;
   isDefaultFallback: boolean;
+  isMerged: boolean;
   endsLabel: string;
+  startDateISO: string;
   endDateISO: string;
 }
 
-const MERGE_GAP_DAYS = 3;
-
-const ANNUAL_EVENTS: AnnualPromoEvent[] = [
-  {
-    id: 'new-year',
-    name: 'New Year Foundry Sale',
-    shortName: 'New Year',
-    startMonth: 12,
-    startDay: 29,
-    endMonth: 1,
-    endDay: 5,
-    discountPercent: 20,
-    codeSuffix: 'NEWYEAR20',
-  },
-  {
-    id: 'valentine',
-    name: "Valentine's Design Sale",
-    shortName: "Valentine's",
-    startMonth: 2,
-    startDay: 12,
-    endMonth: 2,
-    endDay: 16,
-    discountPercent: 20,
-    codeSuffix: 'LOVE20',
-  },
-  {
-    id: 'spring',
-    name: 'Spring Studio Sale',
-    shortName: 'Spring',
-    startMonth: 3,
-    startDay: 20,
-    endMonth: 3,
-    endDay: 26,
-    discountPercent: 20,
-    codeSuffix: 'SPRING20',
-  },
-  {
-    id: 'mid-year',
-    name: 'Mid-Year Foundry Sale',
-    shortName: 'Mid-Year',
-    startMonth: 6,
-    startDay: 15,
-    endMonth: 6,
-    endDay: 24,
-    discountPercent: 20,
-    codeSuffix: 'MIDYEAR20',
-  },
-  {
-    id: 'back-to-studio',
-    name: 'Back to Studio Sale',
-    shortName: 'Back to Studio',
-    startMonth: 8,
-    startDay: 25,
-    endMonth: 9,
-    endDay: 3,
-    discountPercent: 20,
-    codeSuffix: 'STUDIO20',
-  },
-  {
-    id: 'halloween',
-    name: 'Halloween Type Event',
-    shortName: 'Halloween',
-    startMonth: 10,
-    startDay: 25,
-    endMonth: 11,
-    endDay: 1,
-    discountPercent: 20,
-    codeSuffix: 'SPOOKY20',
-  },
-  {
-    id: 'black-friday',
-    name: 'Black Friday Sale',
-    shortName: 'Black Friday',
-    startMonth: 11,
-    startDay: 24,
-    endMonth: 11,
-    endDay: 29,
-    discountPercent: 25,
-    codeSuffix: 'BFCM25',
-  },
-  {
-    id: 'cyber-monday',
-    name: 'Cyber Monday Sale',
-    shortName: 'Cyber Monday',
-    startMonth: 11,
-    startDay: 30,
-    endMonth: 12,
-    endDay: 2,
-    discountPercent: 25,
-    codeSuffix: 'BFCM25',
-  },
-  {
-    id: 'holiday',
-    name: 'Holiday Foundry Sale',
-    shortName: 'Holiday',
-    startMonth: 12,
-    startDay: 18,
-    endMonth: 12,
-    endDay: 26,
-    discountPercent: 25,
-    codeSuffix: 'HOLIDAY25',
-  },
-  {
-    id: 'year-end',
-    name: 'Year-End Sale',
-    shortName: 'Year-End',
-    startMonth: 12,
-    startDay: 27,
-    endMonth: 12,
-    endDay: 31,
-    discountPercent: 25,
-    codeSuffix: 'YEAREND25',
-  },
-];
-
-interface ResolvedWindow {
-  event: AnnualPromoEvent;
+export interface ScheduledPromoCluster {
+  id: string;
+  title: string;
+  code: string;
+  discountPercent: number;
   start: Date;
   end: Date;
+  isMerged: boolean;
+  sourceEvents: string[];
+  status: 'active' | 'upcoming' | 'past';
 }
 
-function buildWindowsForYear(year: number): ResolvedWindow[] {
-  const windows: ResolvedWindow[] = [];
-  for (const yr of [year - 1, year, year + 1]) {
-    for (const ev of ANNUAL_EVENTS) {
-      const start = new Date(yr, ev.startMonth - 1, ev.startDay, 0, 0, 0, 0);
-      const endYear = ev.endMonth < ev.startMonth ? yr + 1 : yr;
-      const end = new Date(endYear, ev.endMonth - 1, ev.endDay, 23, 59, 59, 999);
-      windows.push({ event: ev, start, end });
+const MERGE_GAP_DAYS = 3;
+const BRAND_PREFIX = 'BT';
+const DEFAULT_DISCOUNT = 15;
+const DEFAULT_CODE = 'BT15OFF';
+
+function makeDate(year: number, month1: number, day: number, endOfDay = false): Date {
+  return endOfDay
+    ? new Date(year, month1 - 1, day, 23, 59, 59, 999)
+    : new Date(year, month1 - 1, day, 0, 0, 0, 0);
+}
+
+function addDays(d: Date, days: number, endOfDay = false): Date {
+  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+  return endOfDay
+    ? new Date(next.getFullYear(), next.getMonth(), next.getDate(), 23, 59, 59, 999)
+    : new Date(next.getFullYear(), next.getMonth(), next.getDate(), 0, 0, 0, 0);
+}
+
+/** 4th Thursday of November + 1 day = Black Friday */
+function getBlackFridayDate(year: number): Date {
+  const nov1 = new Date(year, 10, 1);
+  const dow = nov1.getDay(); // 0=Sun..4=Thu
+  const firstThuOffset = (4 - dow + 7) % 7;
+  const fourthThuDay = 1 + firstThuOffset + 21;
+  return makeDate(year, 11, fourthThuDay + 1);
+}
+
+/** Finds Gregorian start date of a Hijri month/day within a given Gregorian year using Intl */
+function findHijriDateInGregorianYear(year: number, targetHijriMonth: number, targetHijriDay: number): Date | null {
+  try {
+    const fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+      month: 'numeric',
+      day: 'numeric',
+    });
+    const d = new Date(year, 0, 1);
+    while (d.getFullYear() === year) {
+      const parts = fmt.formatToParts(d);
+      const m = Number(parts.find((p) => p.type === 'month')?.value || 0);
+      const day = Number(parts.find((p) => p.type === 'day')?.value || 0);
+      if (m === targetHijriMonth && day === targetHijriDay) {
+        return makeDate(d.getFullYear(), d.getMonth() + 1, d.getDate());
+      }
+      d.setDate(d.getDate() + 1);
+    }
+  } catch (_) {}
+  return null;
+}
+
+function generateEventsForYear(year: number): ComputedPromoEvent[] {
+  const events: ComputedPromoEvent[] = [
+    {
+      id: `new-year-${year}`,
+      name: 'New Year Foundry Sale',
+      shortName: 'New Year',
+      start: makeDate(year - 1, 12, 29),
+      end: makeDate(year, 1, 5, true),
+      discountPercent: 20,
+      codeSuffix: 'NEWYEAR20',
+    },
+    {
+      id: `valentine-${year}`,
+      name: "Valentine's Design Sale",
+      shortName: "Valentine's",
+      start: makeDate(year, 2, 12),
+      end: makeDate(year, 2, 16, true),
+      discountPercent: 20,
+      codeSuffix: 'LOVE20',
+    },
+    {
+      id: `st-patrick-${year}`,
+      name: "St. Patrick's Day Sale",
+      shortName: "St. Patrick's",
+      start: makeDate(year, 3, 15),
+      end: makeDate(year, 3, 18, true),
+      discountPercent: 20,
+      codeSuffix: 'LUCKY20',
+    },
+    {
+      id: `earth-day-${year}`,
+      name: 'Earth Day Creative Sale',
+      shortName: 'Earth Day',
+      start: makeDate(year, 4, 20),
+      end: makeDate(year, 4, 24, true),
+      discountPercent: 20,
+      codeSuffix: 'EARTH20',
+    },
+    {
+      id: `mid-year-${year}`,
+      name: 'Mid-Year Foundry Sale',
+      shortName: 'Mid-Year',
+      start: makeDate(year, 6, 15),
+      end: makeDate(year, 6, 24, true),
+      discountPercent: 20,
+      codeSuffix: 'MIDYEAR20',
+    },
+    {
+      id: `back-to-studio-${year}`,
+      name: 'Back to Studio Sale',
+      shortName: 'Back to Studio',
+      start: makeDate(year, 8, 25),
+      end: makeDate(year, 9, 3, true),
+      discountPercent: 20,
+      codeSuffix: 'STUDIO20',
+    },
+    {
+      id: `halloween-${year}`,
+      name: 'Halloween Type Event',
+      shortName: 'Halloween',
+      start: makeDate(year, 10, 25),
+      end: makeDate(year, 11, 1, true),
+      discountPercent: 20,
+      codeSuffix: 'SPOOKY20',
+    },
+  ];
+
+  // Dynamic Ramadan (Hijri month 9, first 10 days) & Eid al-Fitr (Hijri month 10, days 1-5)
+  const ramadanStart = findHijriDateInGregorianYear(year, 9, 1);
+  if (ramadanStart) {
+    events.push({
+      id: `ramadan-${year}`,
+      name: 'Ramadan Creative Sale',
+      shortName: 'Ramadan',
+      start: ramadanStart,
+      end: addDays(ramadanStart, 9, true),
+      discountPercent: 20,
+      codeSuffix: 'RAMADAN20',
+    });
+  }
+
+  const eidStart = findHijriDateInGregorianYear(year, 10, 1);
+  if (eidStart) {
+    events.push({
+      id: `eid-${year}`,
+      name: 'Eid al-Fitr Celebration Sale',
+      shortName: 'Eid al-Fitr',
+      start: addDays(eidStart, -2),
+      end: addDays(eidStart, 4, true),
+      discountPercent: 25,
+      codeSuffix: 'EID25',
+    });
+  }
+
+  // Dynamic Black Friday & Cyber Monday (auto-merges cleanly!)
+  const bf = getBlackFridayDate(year);
+  events.push({
+    id: `black-friday-${year}`,
+    name: 'Black Friday Sale',
+    shortName: 'Black Friday',
+    start: addDays(bf, -1),
+    end: addDays(bf, 2, true),
+    discountPercent: 25,
+    codeSuffix: 'BFCM25',
+  });
+  events.push({
+    id: `cyber-monday-${year}`,
+    name: 'Cyber Monday Sale',
+    shortName: 'Cyber Monday',
+    start: addDays(bf, 3),
+    end: addDays(bf, 4, true),
+    discountPercent: 25,
+    codeSuffix: 'BFCM25',
+  });
+
+  // Christmas & Year-End (auto-merges cleanly!)
+  events.push({
+    id: `christmas-${year}`,
+    name: 'Christmas Foundry Sale',
+    shortName: 'Christmas',
+    start: makeDate(year, 12, 20),
+    end: makeDate(year, 12, 26, true),
+    discountPercent: 25,
+    codeSuffix: 'XMAS25',
+  });
+  events.push({
+    id: `year-end-${year}`,
+    name: 'Year-End Sale',
+    shortName: 'Year-End',
+    start: makeDate(year, 12, 27),
+    end: makeDate(year, 12, 31, true),
+    discountPercent: 25,
+    codeSuffix: 'YEAREND25',
+  });
+
+  return events;
+}
+
+function buildMergedClusters(referenceYear: number, now: Date): ScheduledPromoCluster[] {
+  const raw = [
+    ...generateEventsForYear(referenceYear - 1),
+    ...generateEventsForYear(referenceYear),
+    ...generateEventsForYear(referenceYear + 1),
+  ].sort((a, b) => a.start.getTime() - b.start.getTime());
+
+  const gapMs = MERGE_GAP_DAYS * 24 * 60 * 60 * 1000;
+  const groups: Array<{ events: ComputedPromoEvent[]; start: Date; end: Date }> = [];
+
+  for (const ev of raw) {
+    const last = groups[groups.length - 1];
+    if (last && ev.start.getTime() <= last.end.getTime() + gapMs) {
+      if (!last.events.some((e) => e.shortName === ev.shortName)) {
+        last.events.push(ev);
+      }
+      if (ev.end.getTime() > last.end.getTime()) {
+        last.end = ev.end;
+      }
+    } else {
+      groups.push({ events: [ev], start: ev.start, end: ev.end });
     }
   }
-  return windows.sort((a, b) => a.start.getTime() - b.start.getTime());
+
+  const nowMs = now.getTime();
+  return groups.map((g) => {
+    const sortedByDiscount = [...g.events].sort((a, b) => b.discountPercent - a.discountPercent);
+    const primary = sortedByDiscount[0];
+    const distinctNames = g.events.map((e) => e.shortName);
+    const isMerged = distinctNames.length >= 2;
+    const title = isMerged ? `${distinctNames.slice(0, 2).join(' & ')} Sale` : primary.name;
+    const status: 'active' | 'upcoming' | 'past' =
+      nowMs >= g.start.getTime() && nowMs <= g.end.getTime()
+        ? 'active'
+        : nowMs < g.start.getTime()
+          ? 'upcoming'
+          : 'past';
+
+    return {
+      id: g.events.map((e) => e.id).join('+'),
+      title,
+      code: `${BRAND_PREFIX}${primary.codeSuffix}`,
+      discountPercent: primary.discountPercent,
+      start: g.start,
+      end: g.end,
+      isMerged,
+      sourceEvents: distinctNames,
+      status,
+    };
+  });
 }
 
 function formatShortDate(d: Date): string {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-/**
- * Returns the single active store promo for today (auto-merged if events are adjacent,
- * or 15% OFF default fallback during gaps).
- */
 export function getActiveStorePromo(now: Date = new Date()): ActiveStorePromo {
-  const nowMs = now.getTime();
-  const windows = buildWindowsForYear(now.getFullYear());
-  const gapMs = MERGE_GAP_DAYS * 24 * 60 * 60 * 1000;
+  const clusters = buildMergedClusters(now.getFullYear(), now);
+  const active = clusters.find((c) => c.status === 'active');
 
-  // Group overlapping or adjacent (<= MERGE_GAP_DAYS) event windows into single merged clusters
-  const clusters: Array<{
-    events: AnnualPromoEvent[];
-    start: Date;
-    end: Date;
-  }> = [];
-
-  for (const w of windows) {
-    const last = clusters[clusters.length - 1];
-    if (last && w.start.getTime() <= last.end.getTime() + gapMs) {
-      if (!last.events.some((e) => e.id === w.event.id)) {
-        last.events.push(w.event);
-      }
-      if (w.end.getTime() > last.end.getTime()) {
-        last.end = w.end;
-      }
-    } else {
-      clusters.push({ events: [w.event], start: w.start, end: w.end });
-    }
-  }
-
-  const activeCluster = clusters.find(
-    (c) => nowMs >= c.start.getTime() && nowMs <= c.end.getTime()
-  );
-
-  if (activeCluster) {
-    const sortedByDiscount = [...activeCluster.events].sort(
-      (a, b) => b.discountPercent - a.discountPercent
-    );
-    const primary = sortedByDiscount[0];
-    const distinctNames = activeCluster.events.map((e) => e.shortName);
-    const title =
-      distinctNames.length >= 2
-        ? `${distinctNames.slice(0, 2).join(' & ')} Sale`
-        : primary.name;
-
+  if (active) {
     return {
-      id: activeCluster.events.map((e) => e.id).join('+'),
-      title,
-      subtitle: `${primary.discountPercent}% off any font & any license — including Commercial, Brand & Corporate`,
-      code: `BT${primary.codeSuffix}`,
-      discountPercent: primary.discountPercent,
+      id: active.id,
+      title: active.title,
+      subtitle: `${active.discountPercent}% off any font & any license — including Commercial, Brand & Corporate`,
+      code: active.code,
+      discountPercent: active.discountPercent,
       isDefaultFallback: false,
-      endsLabel: `Ends ${formatShortDate(activeCluster.end)}`,
-      endDateISO: activeCluster.end.toISOString(),
+      isMerged: active.isMerged,
+      endsLabel: `Ends ${formatShortDate(active.end)}`,
+      startDateISO: active.start.toISOString(),
+      endDateISO: active.end.toISOString(),
     };
   }
 
-  // Default 15% OFF fallback during gaps between annual events
+  const startOfMonth = makeDate(now.getFullYear(), now.getMonth() + 1, 1);
   const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
   return {
     id: 'default-foundry-15',
     title: 'Foundry Special Offer',
-    subtitle: '15% off any font & any license — including Commercial, Brand & Corporate',
-    code: 'BT15OFF',
-    discountPercent: 15,
+    subtitle: `${DEFAULT_DISCOUNT}% off any font & any license — including Commercial, Brand & Corporate`,
+    code: DEFAULT_CODE,
+    discountPercent: DEFAULT_DISCOUNT,
     isDefaultFallback: true,
+    isMerged: false,
     endsLabel: `Ends ${formatShortDate(endOfMonth)}`,
+    startDateISO: startOfMonth.toISOString(),
     endDateISO: endOfMonth.toISOString(),
   };
+}
+
+export function getNextUpcomingPromo(now: Date = new Date()): (ScheduledPromoCluster & { daysUntil: number }) | null {
+  const clusters = buildMergedClusters(now.getFullYear(), now);
+  const next = clusters.find((c) => c.status === 'upcoming');
+  if (!next) return null;
+  const daysUntil = Math.max(1, Math.ceil((next.start.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)));
+  return { ...next, daysUntil };
+}
+
+export function getUpcomingAnnualSchedule(now: Date = new Date()): ScheduledPromoCluster[] {
+  const clusters = buildMergedClusters(now.getFullYear(), now);
+  const horizonMs = now.getTime() + 370 * 24 * 60 * 60 * 1000;
+  return clusters.filter((c) => c.status !== 'past' && c.start.getTime() <= horizonMs);
 }
 
 export const TRIAL_UPGRADE_CODE = 'TRIAL15';
 export const TRIAL_UPGRADE_DISCOUNT = 15;
 
-/**
- * Validates whether a user-entered code matches the currently active auto-promo
- * or the built-in trial-to-commercial upgrade code.
- */
 export function matchBuiltInPromoCode(rawCode: string, now: Date = new Date()): {
   id: string;
   code: string;

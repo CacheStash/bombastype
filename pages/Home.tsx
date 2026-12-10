@@ -14,6 +14,7 @@ import { loadProtectedFontFace, appendMetricProjectionParam, projectDisplayText 
 import { SpecimenMarquee } from '../components/SpecimenMarquee';
 import { ThumbnailMarquee } from '../components/ThumbnailMarquee';
 import { setCachedFonts, getFontSlug } from '../utils/fontCache';
+import HomePromoSection from '../components/HomePromoSection';
 
 // --- SUB-COMPONENTS: STYLING ELEMENTS ---
 const SlantedSpacer = () => (
@@ -594,6 +595,8 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      <HomePromoSection />
     </div>
   );
 }

@@ -5,8 +5,9 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, X, Loader2, Calendar, Trash2, Edit3, Search, Send, Calculator, MailCheck, UserCheck } from 'lucide-react';
+import { Plus, X, Loader2, Calendar, Trash2, Edit3, Search, Send, Calculator, MailCheck, UserCheck, Sparkles, Clock } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { getActiveStorePromo, getNextUpcomingPromo, getUpcomingAnnualSchedule } from '../../utils/promoSchedule';
 
 interface PromotionsManagerProps {
   onNavigateTab?: (tab: string) => void;
@@ -548,8 +549,117 @@ const PromotionsManager: React.FC<PromotionsManagerProps> = ({ onNavigateTab }) 
 
       {/* TAB 1: CAMPAIGNS */}
       {activeTab === 'campaigns' && (
-        <div className="space-y-4">
-          <h3 className="text-[10px] font-bold uppercase tracking-[0.4em] text-vintage-ink/80 mb-6 px-1">Active Promotional Campaigns</h3>
+        <div className="space-y-8">
+          {/* AUTO-SCHEDULE PROMO ENGINE MONITOR */}
+          {(() => {
+            const activeAuto = getActiveStorePromo();
+            const nextAuto = getNextUpcomingPromo();
+            const upcomingList = getUpcomingAnnualSchedule();
+            return (
+              <div className="border border-vintage-ink/20 bg-white/60 p-6 md:p-8 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-vintage-ink/15 pb-4">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-vintage-accent flex items-center gap-1.5">
+                      <Sparkles size={12} /> Auto-Schedule Global Promo Engine (Live)
+                    </span>
+                    <p className="text-xs font-sans text-vintage-ink/65 mt-1">
+                      100% deterministic global calendar (New Year, Ramadan, Eid al-Fitr, St. Patrick&apos;s, Earth Day, Halloween, Black Friday/Cyber Monday, Christmas). Adjacent events (&le; 3 days) auto-merge; gaps default to 15% OFF.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-sans">
+                  <div className="p-4 border border-vintage-ink/25 bg-vintage-paper">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-green-800">
+                        ACTIVE NOW ON STOREFRONT
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 bg-vintage-ink text-vintage-paper">
+                        {activeAuto.discountPercent}% OFF
+                      </span>
+                    </div>
+                    <h4 className="text-xl font-display text-vintage-ink">{activeAuto.title}</h4>
+                    <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-vintage-ink/75">
+                      <span>Code: <strong className="font-mono text-vintage-ink">{activeAuto.code}</strong></span>
+                      <span>· {activeAuto.endsLabel}</span>
+                      <span className="text-[10px] uppercase font-bold text-vintage-accent">
+                        {activeAuto.isDefaultFallback ? 'Default 15% Gap Offer' : activeAuto.isMerged ? 'Auto-Merged Event' : 'Scheduled Event'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {nextAuto && (
+                    <div className="p-4 border border-vintage-ink/15 bg-white/70">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-vintage-accent flex items-center gap-1">
+                          <Clock size={11} /> NEXT SCHEDULED EVENT
+                        </span>
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 border border-vintage-ink/25 text-vintage-ink">
+                          In {nextAuto.daysUntil} day{nextAuto.daysUntil === 1 ? '' : 's'}
+                        </span>
+                      </div>
+                      <h4 className="text-xl font-display text-vintage-ink">{nextAuto.title}</h4>
+                      <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-vintage-ink/75">
+                        <span>Code: <strong className="font-mono text-vintage-ink">{nextAuto.code}</strong></span>
+                        <span>· {nextAuto.discountPercent}% OFF</span>
+                        <span>· {nextAuto.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – {nextAuto.end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-vintage-ink/60 block mb-3">
+                    Upcoming 12-Month Global Calendar ({upcomingList.length} Events)
+                  </span>
+                  <div className="overflow-x-auto border border-vintage-ink/15">
+                    <table className="w-full text-left text-xs font-sans">
+                      <thead>
+                        <tr className="bg-vintage-ink/5 border-b border-vintage-ink/15 text-[10px] uppercase tracking-wider text-vintage-ink/70">
+                          <th className="p-2.5">Event Title</th>
+                          <th className="p-2.5">Window</th>
+                          <th className="p-2.5">Discount</th>
+                          <th className="p-2.5">Code</th>
+                          <th className="p-2.5">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {upcomingList.map((ev) => (
+                          <tr key={ev.id} className="border-b border-vintage-ink/10 last:border-0">
+                            <td className="p-2.5 font-semibold text-vintage-ink">
+                              {ev.title}
+                              {ev.isMerged && (
+                                <span className="ml-2 text-[9px] font-mono uppercase px-1.5 py-0.5 bg-vintage-accent/15 text-vintage-accent">
+                                  Merged
+                                </span>
+                              )}
+                            </td>
+                            <td className="p-2.5 font-mono text-[11px] text-vintage-ink/75">
+                              {ev.start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – {ev.end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </td>
+                            <td className="p-2.5 font-mono font-bold text-vintage-accent">{ev.discountPercent}% OFF</td>
+                            <td className="p-2.5 font-mono font-bold text-vintage-ink">{ev.code}</td>
+                            <td className="p-2.5">
+                              <span className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 ${
+                                ev.status === 'active'
+                                  ? 'bg-green-800 text-white'
+                                  : 'bg-vintage-ink/10 text-vintage-ink/70'
+                              }`}>
+                                {ev.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          <div className="space-y-4">
+          <h3 className="text-[10px] font-bold uppercase tracking-[0.4em] text-vintage-ink/80 mb-6 px-1">Manual Override Campaigns (Supabase)</h3>
           {loading ? (
             <div className="p-20 text-center italic opacity-40 font-serif">Loading campaigns...</div>
           ) : promos.length === 0 ? (
@@ -593,6 +703,7 @@ const PromotionsManager: React.FC<PromotionsManagerProps> = ({ onNavigateTab }) 
               ))}
             </div>
           )}
+          </div>
         </div>
       )}
 

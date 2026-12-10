@@ -4,6 +4,10 @@ import { Tag, Check, Copy, X } from 'lucide-react';
 import { getActiveStorePromo } from '../utils/promoSchedule';
 import { useCart } from '../context/CartContext';
 
+/**
+ * Top Announcement Bar (Refined Vintage Heritage)
+ * Placed cleanly above Navbar across storefront pages — zero overlap with BackToTop or License Guide.
+ */
 const StickyPromoBar: React.FC = () => {
   const { pathname } = useLocation();
   const { setPendingPromoCode, pendingPromoCode } = useCart();
@@ -12,7 +16,6 @@ const StickyPromoBar: React.FC = () => {
 
   const promo = useMemo(() => getActiveStorePromo(), []);
 
-  // Hide on admin, checkout, and auth routes to keep those flows clean
   const isHiddenRoute =
     pathname.startsWith('/backstage') ||
     pathname.startsWith('/admin') ||
@@ -34,55 +37,47 @@ const StickyPromoBar: React.FC = () => {
 
   return (
     <div
-      className="fixed bottom-5 right-5 z-40 max-w-[calc(100vw-2.5rem)] sm:max-w-sm print:hidden"
+      className="w-full bg-vintage-ink text-vintage-paper border-b border-vintage-ink/20 px-4 py-2 text-center relative z-40 print:hidden"
       role="region"
       aria-label="Active Store Offer"
     >
-      <div className="bg-vintage-paper/95 backdrop-blur-md border border-vintage-ink/25 shadow-lg px-4 py-3 text-vintage-ink flex items-center gap-3">
-        <div className="shrink-0 w-8 h-8 bg-vintage-ink text-vintage-paper flex items-center justify-center">
-          <Tag size={14} />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-vintage-accent">
-              {promo.discountPercent}% OFF · {promo.title}
-            </span>
-            <span className="text-[9px] font-mono uppercase text-vintage-ink/50">
-              {promo.endsLabel}
-            </span>
-          </div>
-          <p className="text-[11px] font-sans text-vintage-ink/75 leading-snug mt-0.5 truncate">
-            All fonts &amp; commercial licenses · Code <strong className="font-mono text-vintage-ink">{promo.code}</strong>
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleApplyAndCopy}
-          className="shrink-0 px-2.5 py-1.5 bg-vintage-ink text-vintage-paper text-[9px] font-bold uppercase tracking-widest hover:opacity-90 transition-opacity flex items-center gap-1 cursor-pointer"
-          title="Copy code and auto-apply at checkout"
-        >
-          {copied || isApplied ? (
-            <>
-              <Check size={11} /> {copied ? 'Applied' : 'Active'}
-            </>
-          ) : (
-            <>
-              <Copy size={11} /> Apply
-            </>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDismissed(true)}
-          className="shrink-0 p-1 text-vintage-ink/40 hover:text-vintage-ink transition-colors cursor-pointer"
-          aria-label="Dismiss offer"
-        >
-          <X size={13} />
-        </button>
+      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pr-6 text-[11px] font-sans">
+        <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.16em] text-vintage-accent">
+          <Tag size={12} /> {promo.discountPercent}% OFF · {promo.title}
+        </span>
+        <span className="text-vintage-paper/80 hidden sm:inline">
+          Applies to all fonts &amp; commercial/corporate licenses · {promo.endsLabel}
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <code className="px-2 py-0.5 bg-vintage-paper/10 border border-vintage-paper/25 font-mono text-[10px] font-bold tracking-wider">
+            {promo.code}
+          </code>
+          <button
+            type="button"
+            onClick={handleApplyAndCopy}
+            className="px-2.5 py-0.5 bg-vintage-paper text-vintage-ink text-[9px] font-bold uppercase tracking-widest hover:bg-vintage-accent hover:text-vintage-paper transition-colors inline-flex items-center gap-1 cursor-pointer"
+          >
+            {copied || isApplied ? (
+              <>
+                <Check size={10} /> {copied ? 'Applied' : 'Active'}
+              </>
+            ) : (
+              <>
+                <Copy size={10} /> Copy &amp; Apply
+              </>
+            )}
+          </button>
+        </span>
       </div>
+
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-vintage-paper/50 hover:text-vintage-paper transition-colors cursor-pointer"
+        aria-label="Dismiss announcement"
+      >
+        <X size={13} />
+      </button>
     </div>
   );
 };

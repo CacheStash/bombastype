@@ -294,6 +294,7 @@ const App: React.FC = () => {
             {/* Heritage Design: Global Ornate Container (Murni ornate-border sesuai index.css) */}
             <div className="w-full max-w-[1840px] ornate-border bg-vintage-paper shadow-2xl relative flex flex-col">
               
+              <StickyPromoBar />
               <Navbar onStateChange={setIsNavActive} />
               
               <main className="grow relative z-10">
@@ -368,7 +369,6 @@ const App: React.FC = () => {
               <ContextMenu />
 
               {!isNavActive && <BackToTop />}
-              {!isNavActive && <StickyPromoBar />}
               {!isNavActive && (
                 <Suspense fallback={null}>
                   <LicenseAssistant />
