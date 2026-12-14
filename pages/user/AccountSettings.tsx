@@ -583,8 +583,8 @@ const AccountSettings = () => {
         )}
 
         <div className="p-4 bg-white border border-vintage-ink/20 text-xs sm:text-sm text-vintage-ink font-sans leading-relaxed space-y-1">
-          <p className="font-semibold text-vintage-ink">• All order keys listed correspond to your past font purchases.</p>
-          <p className="text-vintage-ink/90">• If you ever need to verify account ownership or restore access, use any of your order transaction IDs.</p>
+          <p className="font-semibold text-vintage-ink">• All Order IDs listed above are your official proof of purchase and license reference.</p>
+          <p className="text-vintage-ink/80">• If you ever forget your password, use <strong>Forgot Password</strong> on the Sign In page (up to 2 requests/day) or contact bombastype@gmail.com.</p>
         </div>
       </div>
 

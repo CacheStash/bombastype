@@ -899,7 +899,7 @@ const Checkout: React.FC = () => {
                       <div className="bg-white/60 p-4 border border-vintage-ink/20 text-[11px] font-mono space-y-1">
                         <p><span className="font-bold opacity-60">Portal URL :</span> <a href="https://canvas.bombastype.com" target="_blank" rel="noopener noreferrer" className="underline font-bold text-vintage-ink">https://canvas.bombastype.com</a></p>
                         <p><span className="font-bold opacity-60">Username   :</span> <span className="font-bold text-vintage-ink">{email}</span></p>
-                        <p><span className="font-bold opacity-60">Access Key :</span> <span className="font-bold text-vintage-ink">{successfulOrderId || orderId}</span> <span className="opacity-50 text-[10px]">(Your Order ID / Password)</span></p>
+                        <p><span className="font-bold opacity-60">Order ID :</span> <span className="font-bold text-vintage-ink">{successfulOrderId || orderId}</span> <span className="opacity-60 text-[10px]">(Initial password for first-time buyers; returning buyers use your existing password)</span></p>
                       </div>
 
                       <div className="space-y-2 pt-2">
