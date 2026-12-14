@@ -474,7 +474,8 @@ export default function EmailStudio() {
                 <strong style="color: #2c241a;">USERNAME:</strong> <span style="font-family: monospace; font-weight: 700; color: #2c241a;">${testEmail || "alexander@wright.design"}</span>
               </div>
               <div>
-                <strong style="color: #2c241a;">PASSWORD:</strong> <span style="font-family: monospace; font-weight: 700; color: #2c241a;">${dummyOrderId}</span>
+                <strong style="color: #2c241a;">INITIAL PASSWORD:</strong> <span style="font-family: monospace; font-weight: 700; color: #2c241a;">${dummyOrderId}</span>
+                <span style="display: block; font-size: 10px; color: #6b5e4c; margin-top: 3px;">(First-time buyers only — returning buyers keep their existing password.)</span>
               </div>
             </div>
           </div>
@@ -580,7 +581,8 @@ export default function EmailStudio() {
                 <strong style="color: #2c241a;">USERNAME:</strong> <span style="font-family: monospace; font-weight: 700; color: #2c241a;">${buyerEmail}</span>
               </div>
               <div>
-                <strong style="color: #2c241a;">PASSWORD:</strong> <span style="font-family: monospace; font-weight: 700; color: #2c241a;">${orderId}</span>
+                <strong style="color: #2c241a;">INITIAL PASSWORD:</strong> <span style="font-family: monospace; font-weight: 700; color: #2c241a;">${orderId}</span>
+                <span style="display: block; font-size: 10px; color: #6b5e4c; margin-top: 3px;">(First-time buyers only — returning buyers keep their existing password.)</span>
               </div>
             </div>
           </div>

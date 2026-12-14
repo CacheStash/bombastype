@@ -18,7 +18,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
-  ArrowUpDown
+  ArrowUpDown,
+  KeyRound,
+  X,
+  Link2
 } from 'lucide-react';
 
 export type AudienceRole = 'buyer_paid' | 'buyer_trial' | 'subscriber' | 'partner' | 'payment';
@@ -49,6 +52,50 @@ export const AudienceDirectory: React.FC = () => {
   const [pageSize, setPageSize] = useState<number>(25);
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
   const [copiedAll, setCopiedAll] = useState<boolean>(false);
+  const [recoveryLoadingEmail, setRecoveryLoadingEmail] = useState<string | null>(null);
+  const [recoveryModal, setRecoveryModal] = useState<{
+    email: string;
+    code?: string;
+    resetUrl?: string;
+    expiresAt?: number;
+    error?: string;
+  } | null>(null);
+  const [copiedField, setCopiedField] = useState<'code' | 'link' | null>(null);
+
+  const handleGenerateRecoveryCode = async (email: string) => {
+    setRecoveryLoadingEmail(email);
+    setCopiedField(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        setRecoveryModal({ email, error: 'Admin session expired. Please refresh and sign in again.' });
+        return;
+      }
+      const res = await fetch('/api/admin/generate-recovery-code', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setRecoveryModal({ email, error: data?.message || 'Could not generate recovery code.' });
+      } else {
+        setRecoveryModal({
+          email: data.email || email,
+          code: data.code,
+          resetUrl: data.resetUrl,
+          expiresAt: data.expiresAt
+        });
+      }
+    } catch (err: any) {
+      setRecoveryModal({ email, error: err?.message || 'Network error generating recovery code.' });
+    } finally {
+      setRecoveryLoadingEmail(null);
+    }
+  };
 
   useEffect(() => {
     fetchAudienceData();
@@ -746,23 +793,35 @@ export const AudienceDirectory: React.FC = () => {
                     </td>
 
                     <td className="p-3 text-center">
-                      <button
-                        onClick={() => handleCopyEmail(member.email)}
-                        className="px-2 py-1 text-[10px] font-sans font-bold uppercase bg-white hover:bg-vintage-ink hover:text-vintage-paper border border-vintage-ink/20 shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1"
-                        title="Copy email to clipboard"
-                      >
-                        {copiedEmail === member.email ? (
-                          <>
-                            <Check size={11} className="text-emerald-700" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={11} />
-                            <span>Copy</span>
-                          </>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleCopyEmail(member.email)}
+                          className="px-2 py-1 text-[10px] font-sans font-bold uppercase bg-white hover:bg-vintage-ink hover:text-vintage-paper border border-vintage-ink/20 shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1"
+                          title="Copy email to clipboard"
+                        >
+                          {copiedEmail === member.email ? (
+                            <>
+                              <Check size={11} className="text-emerald-700" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={11} />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                        {(member.roles.includes('buyer_paid') || member.roles.includes('buyer_trial')) && (
+                          <button
+                            onClick={() => handleGenerateRecoveryCode(member.email)}
+                            disabled={recoveryLoadingEmail === member.email}
+                            className="p-1.5 text-[10px] font-sans font-bold uppercase bg-white text-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper border border-vintage-ink/20 shadow-2xs transition-all cursor-pointer disabled:opacity-40"
+                            title="Generate 24h one-time password recovery code for this buyer"
+                          >
+                            <KeyRound size={12} className={recoveryLoadingEmail === member.email ? 'animate-spin' : ''} />
+                          </button>
                         )}
-                      </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -816,6 +875,90 @@ export const AudienceDirectory: React.FC = () => {
             >
               Last
             </button>
+          </div>
+        </div>
+      )}
+      {/* ADMIN RECOVERY CODE MODAL */}
+      {recoveryModal && (
+        <div className="fixed inset-0 z-[99999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white border border-vintage-ink/25 shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-vintage-ink/15 bg-vintage-paper flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <KeyRound size={15} className="text-vintage-accent" />
+                <span className="font-sans text-xs font-bold uppercase tracking-wider text-vintage-ink">
+                  Buyer Recovery Code
+                </span>
+              </div>
+              <button
+                onClick={() => setRecoveryModal(null)}
+                className="p-1 border border-vintage-ink/20 text-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper transition-colors cursor-pointer"
+                title="Close"
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div>
+                <span className="font-sans text-[10px] font-bold uppercase tracking-wider text-vintage-ink/50 block mb-1">
+                  Account Email
+                </span>
+                <div className="font-mono text-sm font-semibold text-vintage-ink">{recoveryModal.email}</div>
+              </div>
+
+              {recoveryModal.error ? (
+                <div className="border border-red-700/25 bg-red-50 p-3 text-red-900 font-sans">
+                  {recoveryModal.error}
+                </div>
+              ) : (
+                <>
+                  <div className="border border-vintage-ink/25 bg-vintage-paper p-4 text-center">
+                    <span className="font-sans text-[10px] font-bold uppercase tracking-widest text-vintage-accent block mb-1">
+                      One-Time Reset Code (Valid 24 Hours)
+                    </span>
+                    <div className="font-mono text-xl font-bold tracking-[0.15em] text-vintage-ink select-all">
+                      {recoveryModal.code}
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] font-sans text-vintage-ink/70 leading-relaxed">
+                    Send this code or direct reset link to the buyer. It works once, expires in 24 hours, and does not count against their 2/day self-service email limit.
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (recoveryModal.code) {
+                          navigator.clipboard.writeText(recoveryModal.code);
+                          setCopiedField('code');
+                          setTimeout(() => setCopiedField(null), 2000);
+                        }
+                      }}
+                      className="py-2.5 px-3 bg-vintage-ink text-vintage-paper hover:bg-vintage-accent font-sans text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      {copiedField === 'code' ? <Check size={13} /> : <Copy size={13} />}
+                      <span>{copiedField === 'code' ? 'Copied Code' : 'Copy Code'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (recoveryModal.resetUrl) {
+                          navigator.clipboard.writeText(recoveryModal.resetUrl);
+                          setCopiedField('link');
+                          setTimeout(() => setCopiedField(null), 2000);
+                        }
+                      }}
+                      className="py-2.5 px-3 border border-vintage-ink/25 bg-white text-vintage-ink hover:bg-vintage-paper font-sans text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      {copiedField === 'link' ? <Check size={13} /> : <Link2 size={13} />}
+                      <span>{copiedField === 'link' ? 'Copied Link' : 'Copy Reset Link'}</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
