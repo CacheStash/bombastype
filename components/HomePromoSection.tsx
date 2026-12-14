@@ -21,7 +21,7 @@ const HomePromoSection: React.FC = () => {
   };
 
   return (
-    <section className="max-w-6xl mx-auto px-4 md:px-8 my-16 md:my-20">
+    <section id="home-promo-section" className="max-w-6xl mx-auto px-4 md:px-8 my-16 md:my-20">
       <div className="border border-vintage-ink/20 bg-white/55 p-8 md:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
         <div className="space-y-2.5 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2.5">

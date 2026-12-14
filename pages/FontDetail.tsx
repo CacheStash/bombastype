@@ -8,6 +8,7 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { getCanvasUrlWithSession } from '../lib/canvasSession';
 import TypeTester from '../components/TypeTester';
+import InlineLicenseConfigurator from '../components/InlineLicenseConfigurator';
 import { useCart } from '../context/CartContext';
 import { getCachedFontByIdOrSlug, getCachedPromos, getFontSlug } from '../utils/fontCache';
 import { ChevronLeft, ChevronRight, ArrowRight, Download, DollarSign, X, Maximize2 } from 'lucide-react';
@@ -25,7 +26,7 @@ const FontDetail: React.FC = () => {
   const [font, setFont] = useState<any>(initialCachedFont);
   const navigate = useNavigate();
   const location = useLocation();
-  const { openConfigurator } = useCart(); 
+  const { openTryFree } = useCart(); 
   const [promos, setPromos] = useState<any[]>(() => getCachedPromos());
   const [loading, setLoading] = useState(!initialCachedFont);
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -364,8 +365,9 @@ const FontDetail: React.FC = () => {
               {/* Action Buttons */}
               <div className="flex flex-col gap-2.5 mb-4">
                 <button 
-                  onClick={() => openConfigurator({ ...font, trialFileUrl: font.trial_file_url, activeDiscount: activePromo?.discount_percent || 0, directCheckout: false })}
-                  className="vintage-btn btn-reverse py-3.5 px-6 text-xs tracking-[0.25em] w-full flex items-center justify-center gap-3 group font-bold"
+                  type="button"
+                  onClick={() => document.getElementById('buy')?.scrollIntoView({ behavior: 'smooth' })}
+                  className="vintage-btn btn-reverse py-3.5 px-6 text-xs tracking-[0.25em] w-full flex items-center justify-center gap-3 group font-bold cursor-pointer"
                 >
                   BUY FULL LICENSE <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
                 </button>
@@ -375,10 +377,11 @@ const FontDetail: React.FC = () => {
                 </p>
                 
                 <button 
-                  onClick={() => openConfigurator({ ...font, trialFileUrl: font.trial_file_url, initialOption: 'trial', directCheckout: false })}
-                  className="vintage-btn py-2.5 px-6 text-[10px] tracking-[0.2em] w-full border-vintage-ink/15 text-vintage-ink/70 hover:text-vintage-ink flex items-center justify-center gap-2 group"
+                  type="button"
+                  onClick={() => openTryFree(font)}
+                  className="vintage-btn py-2.5 px-6 text-[10px] tracking-[0.2em] w-full border-vintage-ink/15 text-vintage-ink/70 hover:text-vintage-ink flex items-center justify-center gap-2 group cursor-pointer"
                 >
-                  <Download size={12} className="group-hover:translate-y-0.5 transition-transform" /> Download Free Trial (Personal Only)
+                  <Download size={12} className="group-hover:translate-y-0.5 transition-transform" /> Try Free (Personal Trial)
                 </button>
               </div>
 
@@ -565,7 +568,7 @@ const FontDetail: React.FC = () => {
               ))}
             </div>
             <p className="text-xs text-vintage-ink/80 leading-relaxed font-serif italic">
-              Fully accessible via Adobe Illustrator, Photoshop, InDesign, CorelDraw, Figma, and Glyphs Panel.
+              Fully accessible across OpenType-compatible vector, layout, desktop publishing, and glyph-panel applications.
             </p>
           </div>
 
@@ -598,6 +601,12 @@ const FontDetail: React.FC = () => {
           </div>
         )}
       </section>
+
+      {/* 5. INLINE COMMERCIAL LICENSE & USAGE CONFIGURATOR */}
+      <InlineLicenseConfigurator
+        font={font}
+        activeDiscount={activePromo?.discount_percent || 0}
+      />
     </div>
   );
 };

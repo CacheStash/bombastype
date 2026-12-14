@@ -5,7 +5,7 @@
 
 import React, { useState, useMemo, useEffect, useReducer } from 'react';
 import { useCart } from '../../context/CartContext';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Plus, Copy, Download, ShieldCheck, DollarSign, Tag, Sparkles, Lock } from 'lucide-react';
 import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
 import { supabase } from '../../lib/supabase';
@@ -19,6 +19,7 @@ import { getFontSlug } from '../../utils/fontCache';
 const Checkout: React.FC = () => {
   const { cart, clearCart, checkExistingTrials, pendingPromoCode, setPendingPromoCode } = useCart();
   const navigate = useNavigate();
+  const location = useLocation();
   const activeStorePromo = useMemo(() => getActiveStorePromo(), []);
 
   // --- DETERMINISTIC STATE MACHINE ---
@@ -42,6 +43,20 @@ const Checkout: React.FC = () => {
   const [subscribe, setSubscribe] = useState(true);
 
   const [isSandbox, setIsSandbox] = useState(false);
+
+  // Hydrate direct Trial Success state coming from newsletter-gated TryFreeModal
+  useEffect(() => {
+    const trialState = (location.state as any)?.trialSuccess;
+    if (trialState && trialState.orderId && Array.isArray(trialState.items) && !isPaid) {
+      if (trialState.email) setEmail(trialState.email);
+      if (trialState.name) setName(trialState.name);
+      dispatchMachine({
+        type: 'SETTLEMENT_SUCCESS',
+        orderId: trialState.orderId,
+        items: trialState.items,
+      });
+    }
+  }, [location.state, isPaid]);
 
  const [isReady, setIsReady] = useState(false);
 
@@ -858,7 +873,7 @@ const Checkout: React.FC = () => {
                         </span>
                       </div>
                       <p className="text-xs font-sans text-vintage-ink/80 leading-relaxed normal-case">
-                        This trial build is strictly for personal testing and internal client mockups. When your project or client approves the design, upgrade to a full commercial, logo, or brand license with <strong>{TRIAL_UPGRADE_DISCOUNT}% OFF</strong> — including full OpenType alternates and VIP Canvas Studio access.
+                        This trial build is strictly for personal testing and internal client mockups. You can re-download your trial anytime by signing in to your <strong>Buyer Dashboard</strong> (Username: <code className="font-mono">{email}</code> · First-Time Password: <code className="font-mono">{successfulOrderId || orderId}</code>; returning buyers use your existing password). When you are ready for commercial or client work, paid licenses always include active store savings — currently <strong>{activeStorePromo.discountPercent}% OFF</strong> with <code className="font-mono">{activeStorePromo.code}</code> or <strong>{TRIAL_UPGRADE_DISCOUNT}% OFF</strong> with <code className="font-mono">{TRIAL_UPGRADE_CODE}</code>!
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {purchasedItems.map((item) => (

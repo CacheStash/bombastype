@@ -11,7 +11,7 @@ import { supabase } from './lib/supabase';
 import Navbar from './components/Navbar';
 import BackToTop from './components/BackToTop';
 import Footer from './components/Footer';
-import CartCard from './components/CartCard';
+import TryFreeModal from './components/TryFreeModal';
 import ContextMenu from './components/ContextMenu';
 import { CartProvider, useCart } from './context/CartContext';
 import { AdminProvider } from './context/AdminContext';
@@ -128,27 +128,9 @@ const ProductRedirect: React.FC = () => {
 };
 
 const CartConfiguratorModal = () => {
-  const { isModalOpen, selectedFont, closeConfigurator } = useCart();
-  if (!isModalOpen || !selectedFont) return null;
-  return (
-    <div className="fixed inset-0 z-200 overflow-y-auto">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={closeConfigurator} />
-      <div className="flex min-h-full items-center justify-center p-4">
-        <div className="relative z-210 animate-in zoom-in-95 duration-300">
-          <CartCard 
-            fontId={selectedFont.id} 
-            fontName={selectedFont.name} 
-            prices={selectedFont.license_prices} 
-            initialOption={selectedFont.initialOption}
-            font_files={selectedFont.font_files}
-            trialFileUrl={selectedFont.trial_file_url || selectedFont.trialFileUrl}
-            discount={selectedFont.activeDiscount || 0}
-            directCheckout={selectedFont.directCheckout} 
-          />
-        </div>
-      </div>
-    </div>
-  );
+  const { tryFreeFont, closeTryFree } = useCart();
+  if (!tryFreeFont) return null;
+  return <TryFreeModal font={tryFreeFont} onClose={closeTryFree} />;
 };
 
 const App: React.FC = () => {

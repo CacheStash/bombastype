@@ -14,7 +14,7 @@ import { getFontSlug } from '../../utils/fontCache';
 import CartItem from './CartItem'; 
 
 const CartPage: React.FC = () => {
-  const { cart, removeFromCart, openConfigurator } = useCart();
+  const { cart, removeFromCart } = useCart();
   const navigate = useNavigate();
   const total = cart.reduce((acc, curr) => acc + curr.price, 0);
   const [mounted, setMounted] = useState(false);
@@ -159,10 +159,10 @@ const CartPage: React.FC = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => openConfigurator({ ...f, trialFileUrl: f.trial_file_url, directCheckout: false })}
+                          onClick={() => navigate(`/font/${getFontSlug(f)}`)}
                           className="px-3 py-1.5 border border-vintage-ink/30 text-[9px] font-bold uppercase tracking-widest flex items-center gap-1 hover:bg-vintage-ink hover:text-vintage-paper transition-colors shrink-0 cursor-pointer"
                         >
-                          <Plus size={11} /> Add
+                          Explore →
                         </button>
                       </div>
                     ))}

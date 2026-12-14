@@ -2918,14 +2918,40 @@ ${fontUrls}
             const dbFonts = fRes.ok ? await fRes.json() : [];
             const fontMap = Object.fromEntries((dbFonts || []).map(f => [String(f.id), f]));
 
+            const SERVER_SCALE_MULTS = {
+              desktop: { solo: 1, ws3: 2.5, ws10: 5, team: 9, studio: 15, enterprise: 24 },
+              web: { small_10k: 1, small_50k: 2.5, medium_250k: 5, medium_500k: 8, large_2m: 15, enterprise_unlimited: 24 },
+              social: { soc_10k: 1, soc_50k: 3, soc_250k: 6, soc_1m: 11, soc_unlimited: 20 },
+              logo_branding: { personal: 4, solo: 8, team: 15, studio: 28, enterprise: 48 },
+              app: { app_10k: 5, app_50k: 10, app_250k: 20, app_1m: 32, enterprise: 48 },
+              broadcast: { bc_100k: 6, bc_1m: 12, bc_5m: 24, enterprise: 48 },
+            };
+
             for (const item of (items.length > 0 ? items : [{ id: itemIds[0], tier, usages, metadata }])) {
               const dbFont = fontMap[String(item.id)];
               if (!dbFont) continue;
-              const base = Number(dbFont.license_prices?.desktop?.solo || dbFont.price || 22);
-              const isCorp = String(item.tier || '').toUpperCase() === 'CORPORATE' || (Array.isArray(item.usages) && item.usages.includes('ALL-IN-ONE'));
-              expectedServerTotal += isCorp
-                ? Number(dbFont.license_prices?.corporate_full_suite || base * 50)
-                : base;
+              const fullBase = Number(dbFont.license_prices?.desktop?.solo || dbFont.price || 22);
+              const isSingle = Boolean(item.metadata?.is_single_style);
+              const effBase = isSingle ? Math.max(10, Math.round(fullBase * 0.55)) : fullBase;
+              const isCorp = Boolean(item.metadata?.is_corporate) || String(item.tier || '').toUpperCase() === 'CORPORATE' || (Array.isArray(item.usages) && item.usages.includes('ALL-IN-ONE'));
+
+              if (isCorp) {
+                expectedServerTotal += Math.max(Number(dbFont.license_prices?.corporate_full_suite || 0), fullBase * 90);
+              } else if (item.metadata?.selected_scales && typeof item.metadata.selected_scales === 'object') {
+                let rowSum = 0;
+                let qualifying = 0;
+                for (const [cat, scaleKey] of Object.entries(item.metadata.selected_scales)) {
+                  if (!scaleKey || !SERVER_SCALE_MULTS[cat]) continue;
+                  const mult = SERVER_SCALE_MULTS[cat][scaleKey] || 1;
+                  const rowPrice = Math.round(effBase * mult);
+                  rowSum += rowPrice;
+                  if (rowPrice >= 250) qualifying++;
+                }
+                const bundleRate = qualifying === 3 ? 0.15 : qualifying === 4 ? 0.2 : qualifying >= 5 ? 0.25 : 0;
+                expectedServerTotal += Math.round(rowSum * (1 - bundleRate));
+              } else {
+                expectedServerTotal += effBase;
+              }
             }
           }
 

@@ -10,8 +10,8 @@ import {
   ChevronsRight, 
   ChevronLeft, 
   ChevronRight, 
-  Plus, 
-  Eye, // Tambah Eye Icon
+  ArrowUpRight,
+  Download,
   LayoutGrid,
   Type,
   Copy,
@@ -44,7 +44,7 @@ const SlantedSpacer = () => (
 );
 
 // --- COMPONENT: THUMBNAIL CARD (3x4 Style) ---
-const ThumbnailCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId, onCopyAffiliate }: any) => {
+const ThumbnailCard = ({ font, promo, onTryFree, onView, affiliateCode, copiedFontId, onCopyAffiliate }: any) => {
   const [isHovered, setIsHovered] = useState(false);
   const basePrice = font.price || 25;
   const displayPrice = promo ? (basePrice * (1 - (promo.discount_percent / 100))).toFixed(0) : basePrice;
@@ -90,13 +90,18 @@ const ThumbnailCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-2 gap-2">
             <button 
-              onClick={(e) => { e.stopPropagation(); onAdd(); }}
-              className="vintage-btn py-2 text-[10px] flex items-center justify-center gap-1 group/btn"
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onView(); }}
+              className="vintage-btn btn-reverse py-2 text-[10px] flex items-center justify-center gap-1 group/btn cursor-pointer"
             >
-              <Plus size={14} className="transition-transform duration-500 group-hover/btn:rotate-90 opacity-40 group-hover/btn:opacity-100" /> ADD
+              <ArrowUpRight size={13} className="transition-transform duration-300 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5" /> EXPLORE
             </button>
-            <button className="vintage-btn btn-reverse py-2 text-[10px] flex items-center justify-center gap-1 group/btn">
-              <Eye size={14} className="transition-transform duration-500 group-hover/btn:rotate-90 opacity-40 group-hover/btn:opacity-100" /> VIEW
+            <button 
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onTryFree(); }}
+              className="vintage-btn py-2 text-[10px] flex items-center justify-center gap-1 group/btn cursor-pointer"
+            >
+              <Download size={12} className="transition-transform duration-300 group-hover/btn:translate-y-0.5 opacity-70 group-hover/btn:opacity-100" /> TRY FREE
             </button>
           </div>
           {affiliateCode && (
@@ -116,7 +121,7 @@ const ThumbnailCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId
 };
 
 // --- COMPONENT: CHARACTER CARD (4x3 Style / Text View) ---
-const CharacterCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId, onCopyAffiliate, isFontReady }: any) => {
+const CharacterCard = ({ font, promo, onTryFree, onView, affiliateCode, copiedFontId, onCopyAffiliate, isFontReady }: any) => {
   const primaryIdx = font.metadata?.primary_font_index || 0;
   const files = Array.isArray(font.font_files) ? font.font_files : [font.file_url];
   const primaryFile = files[primaryIdx] || files[0];
@@ -204,16 +209,21 @@ const CharacterCard = ({ font, promo, onAdd, onView, affiliateCode, copiedFontId
         </div>
         
         <button 
-          onClick={(e) => { e.stopPropagation(); onAdd(); }} 
-          className="vintage-btn py-3 text-[12px] w-full flex items-center justify-center gap-2 group/btn"
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onView(); }} 
+          className="vintage-btn btn-reverse py-3 text-[12px] w-full flex items-center justify-center gap-2 group/btn cursor-pointer"
         >
-          <Plus size={16} className="transition-transform duration-500 group-hover/btn:rotate-90 opacity-40 group-hover/btn:opacity-100" /> 
-          ADD TO CART
+          <ArrowUpRight size={15} className="transition-transform duration-300 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5" /> 
+          EXPLORE
         </button>
 
-        <button className="vintage-btn btn-reverse py-3 text-[12px] w-full flex items-center justify-center gap-2 group/btn">
-          <Eye size={16} className="transition-transform duration-500 group-hover/btn:rotate-90 opacity-40 group-hover/btn:opacity-100" /> 
-          VIEW FONTS
+        <button 
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onTryFree(); }}
+          className="vintage-btn py-3 text-[12px] w-full flex items-center justify-center gap-2 group/btn cursor-pointer"
+        >
+          <Download size={14} className="transition-transform duration-300 group-hover/btn:translate-y-0.5 opacity-70 group-hover/btn:opacity-100" /> 
+          TRY FREE
         </button>
 
         {affiliateCode && (
@@ -243,7 +253,7 @@ const Fonts: React.FC = () => {
   const [copiedFontId, setCopiedFontId] = useState<string | null>(null);
   
   const navigate = useNavigate();
-  const { openConfigurator } = useCart();
+  const { openTryFree } = useCart();
   const [loadedPreviewFonts, setLoadedPreviewFonts] = useState<Record<string, boolean>>({});
   const fontsPerPage = 12;
 
@@ -415,7 +425,7 @@ const Fonts: React.FC = () => {
                     key: font.id,
                     font,
                     promo,
-                    onAdd: () => openConfigurator({ ...font, trialFileUrl: font.trial_file_url, activeDiscount: promo?.discount_percent || 0 }),
+                    onTryFree: () => openTryFree(font),
                     onView: () => navigate(`/font/${getFontSlug(font)}`),
                     affiliateCode,
                     copiedFontId,

@@ -16,6 +16,11 @@ export interface CartItem {
   webTierLabel?: string;
   metadata?: {
     mpv?: string;
+    licensed_to?: string;
+    package_label?: string;
+    is_single_style?: boolean;
+    is_corporate?: boolean;
+    selected_scales?: Record<string, string | null> | null;
   };
   hasTrial?: boolean;
   trialFileUrl?: string;
@@ -28,11 +33,14 @@ interface CartContextType {
   clearCart: () => void;
   cartCount: number;
   
-  // Modal Control
+  // Modal Control (Legacy configurator + Try Free Modal)
   isModalOpen: boolean;
   selectedFont: any | null;
   openConfigurator: (font: any) => void;
   closeConfigurator: () => void;
+  tryFreeFont: any | null;
+  openTryFree: (font: any) => void;
+  closeTryFree: () => void;
 
   // New Validation Logic
   checkExistingTrials: (email: string) => Promise<string[]>;
@@ -64,6 +72,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedFont, setSelectedFont] = useState<any>(null);
+  const [tryFreeFont, setTryFreeFont] = useState<any>(null);
 
   useEffect(() => {
     try {
@@ -90,6 +99,14 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const closeConfigurator = () => {
     setIsModalOpen(false);
     setSelectedFont(null);
+  };
+
+  const openTryFree = (font: any) => {
+    setTryFreeFont({ ...font });
+  };
+
+  const closeTryFree = () => {
+    setTryFreeFont(null);
   };
 
   const addToCart = (item: CartItem) => {
@@ -140,6 +157,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <CartContext.Provider value={{ 
       cart, addToCart, removeFromCart, clearCart, cartCount: cart.length, 
       isModalOpen, selectedFont, openConfigurator, closeConfigurator,
+      tryFreeFont, openTryFree, closeTryFree,
       checkExistingTrials, // Register fungsi baru ke provider
       pendingPromoCode, setPendingPromoCode
     }}>

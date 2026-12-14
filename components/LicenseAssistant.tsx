@@ -20,9 +20,9 @@ const USE_CASES = [
     label: 'Print, Packaging, Merch or Client Artwork',
     question: 'How many team members / workstations will install the font?',
     options: [
-      { label: 'Just me (1 user)', rec: { category: 'DESKTOP / PRINT', tier: '1 USER ONLY', summary: 'Covers commercial print, packaging, posters, and static client artwork for a single designer.', note: 'Upgradeable anytime if your team grows.' } },
-      { label: 'Small team (up to 30 users)', rec: { category: 'DESKTOP / PRINT', tier: 'UP TO 30 USERS', summary: 'Covers agency or studio teams up to 30 workstations across unlimited commercial print projects.', note: 'Includes full character set and OpenType features.' } },
-      { label: 'Studio (up to 100 users)', rec: { category: 'DESKTOP / PRINT', tier: 'UP TO 100 USERS', summary: 'Built for large design departments and multi-seat production teams.', note: 'For unlimited seats across all media, consider Corporate All-in-One.' } },
+      { label: '1 Workstation (1x)', rec: { category: 'PRINT / DESKTOP', tier: '1 WORKSTATION', summary: 'Covers commercial print, packaging, posters, and static client artwork for a single designer.', note: 'Available as Full Family or individual single style (55% of family base).' } },
+      { label: 'Small Team (Up to 3 / 10 Workstations)', rec: { category: 'PRINT / DESKTOP', tier: 'UP TO 3 OR 10 WORKSTATIONS', summary: 'Covers small studios and agencies installing the font across 3 to 10 computers.', note: 'Includes full character set and OpenType features.' } },
+      { label: 'Studio / Enterprise (30 / 100 / Unlimited)', rec: { category: 'PRINT / DESKTOP', tier: '30 / 100 / UNLIMITED', summary: 'Built for large design departments and enterprise production teams.', note: 'For unlimited seats across all media, consider Corporate All-in-One.' } },
     ]
   },
   {
@@ -30,39 +30,48 @@ const USE_CASES = [
     label: 'Logo, Wordmark or Brand Identity',
     question: 'What is the size of the brand / client company?',
     options: [
-      { label: 'Personal / Solo Creator', rec: { category: 'LOGO & BRANDING', tier: 'PERSONAL', summary: 'Covers personal brand wordmarks and non-corporate creator identities.', note: 'Automatically includes Desktop usage for designing the logo.' } },
-      { label: 'Small Business (1–10 employees)', rec: { category: 'LOGO & BRANDING', tier: '1-10 EMPLOYEES', summary: 'Commercial logo and trademark usage for small businesses and independent brands.', note: 'Includes Desktop usage for logo creation.' } },
-      { label: 'Growing Brand (11–50 employees)', rec: { category: 'LOGO & BRANDING', tier: '11-50 EMPLOYEES', summary: 'Commercial brand identity license for mid-sized businesses and retail brands.', note: 'Bundle 3+ licenses ($250+ each) for up to 25% off.' } },
-      { label: 'Large Organization (51+ employees)', rec: { category: 'LOGO & BRANDING', tier: '51-250 / 251+ EMPLOYEES', summary: 'Enterprise brand identity coverage. If you also need Web, App, and Broadcast, Corporate All-in-One is usually best value.', note: 'Auto-switches to Corporate Suite if combined cost exceeds Corporate price.' } },
+      { label: 'Personal / Solo Brand', rec: { category: 'LOGO & BRANDING', tier: 'PERSONAL / SOLO', summary: 'Covers personal brand wordmarks and independent creator identities.', note: 'Combine with Print / Desktop if you also produce printed collateral.' } },
+      { label: 'Small Business (1–10 Employees)', rec: { category: 'LOGO & BRANDING', tier: '1–10 EMPLOYEES', summary: 'Commercial logo and trademark usage for small businesses and boutique brands.', note: 'One-time perpetual license with no annual renewals.' } },
+      { label: 'Growing Brand (11–50 Employees)', rec: { category: 'LOGO & BRANDING', tier: '11–50 EMPLOYEES', summary: 'Commercial brand identity license for mid-sized businesses and retail brands.', note: 'Bundle 3+ tiers (≥ $250 each) for 15%–25% automatic savings.' } },
+      { label: 'Large Organization (51–250 / 251+)', rec: { category: 'LOGO & BRANDING', tier: '51–250 / 251+ EMPLOYEES', summary: 'Enterprise brand identity coverage. If you also need Web, App, and Broadcast, Corporate All-in-One offers best value.', note: 'One flat perpetual fee for the entire organization.' } },
     ]
   },
   {
-    id: 'social_web',
-    label: 'Website, Online Store or Social Media',
-    question: 'What is the approximate monthly traffic or reach?',
+    id: 'web',
+    label: 'Website or Online Store (@font-face)',
+    question: 'What is the approximate monthly pageviews?',
     options: [
-      { label: 'Up to 50K monthly views', rec: { category: 'SOCIAL MEDIA & WEB', tier: '50K VIEWS', summary: 'Ideal for personal portfolios, boutique shops, and emerging social channels.', note: 'Covers webfont embedding and branded social visuals.' } },
-      { label: 'Up to 500K monthly views', rec: { category: 'SOCIAL MEDIA & WEB', tier: '500K VIEWS', summary: 'Designed for established commercial websites, e-commerce stores, and active social campaigns.', note: 'Combine with Desktop if you also produce printed collateral.' } },
-      { label: '2M+ or Unlimited views', rec: { category: 'SOCIAL MEDIA & WEB', tier: '2M / UNLIMITED VIEWS', summary: 'High-traffic digital platforms, media publishers, and major commercial campaigns.', note: 'No recurring annual traffic fees.' } },
+      { label: 'Up to 10k or 50k Pageviews/Mo', rec: { category: 'WEB LICENSE', tier: '10K / 50K PAGEVIEWS', summary: 'Ideal for portfolios, boutique shops, and emerging brand websites using @font-face.', note: 'One-time perpetual fee — no recurring monthly traffic billing.' } },
+      { label: 'Up to 250k or 500k Pageviews/Mo', rec: { category: 'WEB LICENSE', tier: '250K / 500K PAGEVIEWS', summary: 'Designed for established commercial websites and active e-commerce storefronts.', note: 'Convert OTF to WOFF/WOFF2 free anytime at fontshift.bombastype.com.' } },
+      { label: 'Up to 2M or Unlimited Pageviews', rec: { category: 'WEB LICENSE', tier: '2M / UNLIMITED', summary: 'High-traffic digital platforms, media publishers, and major commercial campaigns.', note: 'Perpetual web embedding rights.' } },
+    ]
+  },
+  {
+    id: 'social',
+    label: 'Social Media Channels & Monetized Content',
+    question: 'What is the combined follower count?',
+    options: [
+      { label: 'Up to 10k or 50k Followers', rec: { category: 'SOCIAL MEDIA', tier: '10K / 50K FOLLOWERS', summary: 'Covers branded graphics, thumbnails, and video overlays for growing creator/brand channels.', note: 'Scaled cleanly by follower reach.' } },
+      { label: 'Up to 250k or 1M Followers', rec: { category: 'SOCIAL MEDIA', tier: '250K / 1M FOLLOWERS', summary: 'Covers high-reach commercial social campaigns and monetized digital channels.', note: 'Bundle with Desktop or Logo for automatic multi-license savings.' } },
+      { label: 'Unlimited Followers', rec: { category: 'SOCIAL MEDIA', tier: 'UNLIMITED FOLLOWERS', summary: 'Unrestricted social media usage across all brand accounts worldwide.', note: 'No recurring renewal fees.' } },
+    ]
+  },
+  {
+    id: 'app',
+    label: 'Mobile App, Game or Embedded Software',
+    question: 'How many monthly active users (MAU)?',
+    options: [
+      { label: 'Up to 10k or 50k Active Users/Mo', rec: { category: 'APP / GAME LICENSE', tier: '10K / 50K MAU', summary: 'Permits embedding the font binary inside compiled mobile apps, games, or digital publications.', note: 'Scaled by monthly active users.' } },
+      { label: 'Up to 250k, 1M, or Unlimited Users', rec: { category: 'APP / GAME LICENSE', tier: '250K / 1M / UNLIMITED MAU', summary: 'Full commercial embedding rights for high-scale apps and games.', note: 'Consider Corporate All-in-One if combined with Web, Social & Broadcast.' } },
     ]
   },
   {
     id: 'broadcast',
-    label: 'Video, Streaming, Film or Commercial Ads',
-    question: 'Where will the video or broadcast be distributed?',
+    label: 'Broadcast, TV, Film & Motion Ads',
+    question: 'What is the expected campaign reach?',
     options: [
-      { label: 'Regional / Online Channels', rec: { category: 'BROADCAST', tier: 'REGIONAL', summary: 'Covers monetized video channels, regional campaigns, and digital commercials.', note: 'Includes Desktop usage for title & motion design.' } },
-      { label: 'National Broadcast / Streaming', rec: { category: 'BROADCAST', tier: 'NATIONAL', summary: 'Covers nationwide television, cinema, and streaming productions.', note: 'Includes Desktop usage.' } },
-      { label: 'Worldwide Distribution', rec: { category: 'BROADCAST', tier: 'WORLDWIDE', summary: 'Global broadcast, film, and international advertising rights.', note: 'Consider Corporate All-in-One if combined with Web & Merch.' } },
-    ]
-  },
-  {
-    id: 'app_server',
-    label: 'Mobile App, Game, eBook or SaaS Server',
-    question: 'How is the font integrated into the software?',
-    options: [
-      { label: 'Embedded in App / Game / eBook', rec: { category: 'APP / GAME / EBOOK', tier: '1 / 10 / 50 / UNLIMITED TITLES', summary: 'Permits embedding the font binary inside compiled mobile apps, games, or digital publications.', note: 'Select tier based on total number of published titles.' } },
-      { label: 'Cloud / Web Design Server (SaaS)', rec: { category: 'SERVER', tier: 'SINGLE / 50 / UNLIMITED SERVERS', summary: 'Permits server-side rendering or user-customizable design tools hosted on your servers.', note: 'Includes Desktop usage for internal design team.' } },
+      { label: 'Up to 100k or 1M Impressions', rec: { category: 'BROADCAST LICENSE', tier: '100K / 1M IMPRESSIONS', summary: 'Covers digital video commercials, streaming titles, and regional motion campaigns.', note: 'Perpetual rights for the licensed impression tier.' } },
+      { label: 'Up to 5M or Worldwide Broadcast', rec: { category: 'BROADCAST LICENSE', tier: '5M / WORLDWIDE', summary: 'Covers national and worldwide television, cinema, and global streaming campaigns.', note: 'Corporate All-in-One includes Worldwide Broadcast automatically.' } },
     ]
   },
   {
@@ -70,9 +79,9 @@ const USE_CASES = [
     label: 'Full Company / All Media (Unlimited)',
     question: '',
     directRec: {
-      category: 'CORPORATE (ALL-IN-ONE PACKAGE)',
-      tier: 'UNLIMITED SUITE',
-      summary: 'One flat license covering Desktop, Web, Social, Logo/Branding, App, Server, and Broadcast with unlimited seats.',
+      category: 'CORPORATE ALL-IN-ONE',
+      tier: 'UNLIMITED FULL FAMILY',
+      summary: 'One flat perpetual license covering Print/Desktop, Web, Social Media, Logo & Branding, App/Game, and Worldwide Broadcast with unlimited seats.',
       note: 'Best value for agencies, enterprise teams, and multi-channel brand rollouts.'
     }
   }
@@ -80,20 +89,24 @@ const USE_CASES = [
 
 const QUICK_FAQS = [
   {
-    q: 'Can I use the Free Trial for client work?',
-    a: 'No. Free Trial / Demo files are strictly for personal testing and mockups. Any commercial or client deliverable requires a paid commercial license.'
+    q: 'How does Try Free work?',
+    a: 'Click "Try Free" on any font card or detail page and subscribe with your email to unlock an instant trial ZIP for personal testing and internal mockups — saved 24/7 in your Buyer Dashboard.'
+  },
+  {
+    q: 'Can I buy a single style instead of the full family?',
+    a: 'Yes! On any font detail page, choose Full Family or an individual style (priced at 55% of the family base), then select your exact usage tiers on one screen.'
   },
   {
     q: 'Is this a one-time payment or subscription?',
-    a: 'All licenses are one-time perpetual purchases with no recurring renewal fees.'
+    a: 'All commercial and corporate licenses are one-time perpetual purchases with no recurring renewal fees.'
   },
   {
-    q: 'Can I buy a license on behalf of my client?',
-    a: 'Yes. Enter the client company name or project details during checkout so the EULA receipt is issued properly.'
+    q: 'Do you offer multi-license bundle discounts?',
+    a: 'Yes — combining 3+ qualifying tiers (≥ $250 each) automatically applies 15% to 25% off, stackable with active store promo codes.'
   },
   {
-    q: 'Do you offer bundle discounts?',
-    a: 'Yes — combining 3+ qualifying licenses ($250+ each) automatically applies 15% to 25% off, and auto-caps at the Corporate All-in-One price.'
+    q: 'Forgot your Buyer Dashboard password?',
+    a: 'Use "Forgot Password?" on the Sign In page to receive a one-time reset code via email (up to 2 requests/day), or email bombastype@gmail.com for manual assistance.'
   }
 ];
 
