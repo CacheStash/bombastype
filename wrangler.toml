@@ -27,3 +27,6 @@ GAS_SVG_URL = "https://script.google.com/macros/s/AKfycbwDQjfGgj56y9U4ce9EGcz-_Y
 [[r2_buckets]]
 binding = "R2_BUCKET"
 bucket_name = "bombastype"
+
+[triggers]
+crons = ["0 2 * * *"]

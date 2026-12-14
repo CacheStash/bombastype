@@ -101,6 +101,32 @@ function cleanStyleLabel(fileName: string, fontName: string): string {
   return stripped || noPrefix || 'Regular';
 }
 
+const LAYER_EFFECT_RE = /(shadow|extrude|outline|inline|bevel|shade|3d|inner|layer|deco|fill|engraved|drop)/i;
+const VARIABLE_STYLE_RE = /(\bvar\b|\bvariable\b|\bvf\b|-var\b|_var\b)/i;
+const PRIMARY_LAYER_RE = /(regular|rough|base|solid)/i;
+
+function computeSingleStyleBase(
+  fullFamilyBase: number,
+  fileName: string,
+  fontName: string,
+  allFiles: string[],
+  font?: any
+): number {
+  const label = cleanStyleLabel(fileName, fontName);
+  const raw = `${fileName} ${label}`;
+  if (VARIABLE_STYLE_RE.test(raw)) return fullFamilyBase;
+
+  const isLayeredFont =
+    Boolean(font?.metadata?.is_layered) ||
+    allFiles.some((f) => LAYER_EFFECT_RE.test(f));
+
+  if (isLayeredFont && PRIMARY_LAYER_RE.test(label) && !LAYER_EFFECT_RE.test(label)) {
+    return Math.max(12, Math.round(fullFamilyBase * 0.74));
+  }
+
+  return Math.max(10, Math.round(fullFamilyBase * 0.55));
+}
+
 export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps> = ({
   font,
   activeDiscount = 0,
@@ -134,8 +160,22 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
     broadcast: null,
   });
 
+  const sortedStyleOptions = useMemo(() => {
+    if (fontFiles.length <= 1) return [];
+    return fontFiles
+      .map((file) => {
+        const label = cleanStyleLabel(file, font.name);
+        const price = computeSingleStyleBase(fullFamilyBase, file, font.name, fontFiles, font);
+        const isVariable = VARIABLE_STYLE_RE.test(`${file} ${label}`);
+        return { file, label, price, isVariable };
+      })
+      .sort((a, b) => b.price - a.price || a.label.localeCompare(b.label));
+  }, [fontFiles, fullFamilyBase, font]);
+
   const isSingleStyle = selectedPackage !== 'full_family';
-  const effectiveBase = isSingleStyle ? Math.max(10, Math.round(fullFamilyBase * 0.55)) : fullFamilyBase;
+  const effectiveBase = isSingleStyle
+    ? computeSingleStyleBase(fullFamilyBase, selectedPackage, font.name, fontFiles, font)
+    : fullFamilyBase;
 
   const coverageBreakdown = useMemo(() => {
     if (isCorporate) {
@@ -274,6 +314,8 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
         ...(licensedTo.trim() ? { licensed_to: licensedTo.trim() } : {}),
         package_label: packageLabel,
         is_single_style: isSingleStyle,
+        selected_style_file: isSingleStyle ? selectedPackage : null,
+        selected_style_label: isSingleStyle ? cleanStyleLabel(selectedPackage, font.name) : null,
         is_corporate: isCorporate,
         selected_scales: isCorporate ? null : selectedScales,
       } as any,
@@ -334,15 +376,14 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
                 </button>
 
                 {styleCount > 1 &&
-                  fontFiles.map((f) => {
-                    const label = cleanStyleLabel(f, font.name);
-                    const active = selectedPackage === f;
+                  sortedStyleOptions.map((opt) => {
+                    const active = selectedPackage === opt.file;
                     return (
                       <button
-                        key={f}
+                        key={opt.file}
                         type="button"
                         onClick={() => {
-                          setSelectedPackage(f);
+                          setSelectedPackage(opt.file);
                           setIsCorporate(false);
                         }}
                         className={`px-3.5 py-2.5 border text-xs font-sans font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
@@ -351,7 +392,7 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
                             : 'bg-white text-vintage-ink/75 border-vintage-ink/20 hover:border-vintage-ink'
                         }`}
                       >
-                        {label} · From ${Math.max(10, Math.round(fullFamilyBase * 0.55))}
+                        {opt.label} · From ${opt.price}
                       </button>
                     );
                   })}
