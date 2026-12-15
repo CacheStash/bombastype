@@ -216,9 +216,15 @@ const TypeTester: React.FC<TypeTesterProps> = ({
   const [lineHeight, setLineHeight] = useState(1.1);
   const [letterSpacing, setLetterSpacing] = useState(0);
   
-  // PAGINATION: 10 Columns x 12 Rows = 120 Glyphs per Page
   const [currentPage, setCurrentPage] = useState(1);
-  const GLYPHS_PER_PAGE = 120;
+  const [mapGridSize, setMapGridSize] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 5 : 12
+  );
+  const [selectedMapGlyphIndex, setSelectedMapGlyphIndex] = useState<number | null>(null);
+  const [hoveredGlyphIdx, setHoveredGlyphIdx] = useState<number | null>(null);
+  const gridOptions = typeof window !== 'undefined' && window.innerWidth < 640 ? [4, 5, 8] : [8, 12, 16];
+  const GLYPHS_PER_PAGE = mapGridSize * 5;
+  const currentGlyphSize = mapGridSize >= 16 ? 26 : mapGridSize >= 12 ? 32 : 40;
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isSizeDropdownOpen, setIsSizeDropdownOpen] = useState(false);
@@ -713,7 +719,7 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
 
 
   // Canvas Raster Tile Builder (Replaces exposed SVG vectors with secure pixel canvas)
-  const renderGlyphSvg = (glyphIdx: number, size: number = 24) => {
+  const renderGlyphSvg = (glyphIdx: number, size: number = 24, color: string = '#1a1714') => {
     if (!loadedFontObj) return null;
     const glyph = loadedFontObj.glyphs.get(glyphIdx);
     if (!glyph) return null;
@@ -723,7 +729,7 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
         glyphIdx={glyphIdx}
         size={size}
         fontObj={loadedFontObj}
-        color="#1a1714"
+        color={color}
       />
     );
   };
@@ -1107,9 +1113,13 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
         {/* TOP TOOLBAR */}
         <div className="flex flex-col lg:flex-row items-stretch border-b border-vintage-ink/20 bg-vintage-paper/50 backdrop-blur-md relative z-50">
           <div className="flex items-center justify-between lg:justify-start gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b lg:border-b-0 lg:border-r border-vintage-ink/20">
-            <button onClick={() => setViewMode(viewMode === 'type' ? 'glyphs' : 'type')} className="vintage-btn font-display py-1.5 px-3 sm:px-4 text-[9px] flex items-center gap-2 group/btn shrink-0">
-              {viewMode === 'type' ? <Grid size={14} className="transition-transform duration-500 group-hover/btn:rotate-90 opacity-40 group-hover/btn:opacity-100" /> : <Keyboard size={14} className="transition-transform duration-500 group-hover/btn:rotate-90 opacity-40 group-hover/btn:opacity-100" />}
-              <span className="font-bold tracking-[0.2em]">{viewMode === 'type' ? 'GLYPH MAP' : 'TYPE TESTER'}</span>
+            <button
+              type="button"
+              onClick={() => document.getElementById(`glyph-map-${testerId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="vintage-btn font-display py-1.5 px-3 sm:px-4 text-[9px] flex items-center gap-2 group/btn shrink-0 cursor-pointer"
+            >
+              <Grid size={14} className="transition-transform duration-500 group-hover/btn:rotate-90 opacity-60 group-hover/btn:opacity-100" />
+              <span className="font-bold tracking-[0.2em]">GLYPH MAP</span>
             </button>
             <a
               href={`https://canvas.bombastype.com/?font=${encodeURIComponent(config.name)}&font_id=${encodeURIComponent(config.id || '')}&style=${activeStyleIndex}&layered=${isLayeredMode ? '1' : '0'}${isLayeredMode ? `&layers=${encodeURIComponent(JSON.stringify(layers.filter(l => l.isVisible).map(l => ({ fontIndex: l.fontIndex, color: l.color }))))}` : ''}`}
@@ -1288,13 +1298,11 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
 
         {/* MAIN DISPLAY AREA */}
         <div className="min-h-100 relative bg-transparent">
-          <AnimatePresence mode="wait">
-            {viewMode === 'type' ? (
-              <div 
-                ref={scrollContainerRef}
-                onScroll={handleMasterScroll}
-                className="relative w-full h-112.5 overflow-y-auto overflow-x-hidden custom-scrollbar"
-              >
+          <div 
+            ref={scrollContainerRef}
+            onScroll={handleMasterScroll}
+            className="relative w-full h-112.5 overflow-y-auto overflow-x-hidden custom-scrollbar"
+          >
                 {!isLayeredMode ? (
                   /* SINGLE STYLE DISPLAY */
                   <div 
@@ -1483,38 +1491,6 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
                   )}
                 </AnimatePresence>
               </div>
-            ) : (
-              <motion.div 
-                key={`glyphs-page-${currentPage}`} 
-                initial={{ opacity: 0 }} 
-                animate={{ opacity: 1 }} 
-                exit={{ opacity: 0 }} 
-                className="w-full grid content-start" 
-                style={{ gridTemplateColumns: `repeat(10, minmax(0, 1fr))` }}
-              >
-                {paginatedGlyphs.map((item, idx) => {
-                  const isRightEdge = (idx + 1) % 10 === 0;
-                  return (
-                    <div 
-                      key={item.index ?? idx} 
-                      className={`aspect-square flex items-center justify-center border-b ${isRightEdge ? '' : 'border-r'} border-vintage-ink/10 hover:bg-vintage-ink hover:text-vintage-paper transition-all cursor-default group relative p-2`}
-                      title={item.name ? `${item.name} (#${item.index})` : `Glyph #${item.index}`}
-                    >
-                      <div className="w-9 h-9 flex items-center justify-center pointer-events-none group-hover:invert transition-all">
-                        {renderGlyphSvg(item.index, 36) || (
-                          item.char ? (
-                            <span style={{ ...commonFontStyle, fontSize: '28px' }}>{item.char}</span>
-                          ) : (
-                            <span className="text-[9px] font-mono opacity-30">#{item.index}</span>
-                          )
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
 
         {/* BOTTOM CONTROLS */}
@@ -1728,6 +1704,120 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
               )}
             </div>
           )}
+          {/* GLYPH MAP: Always below Features & Variable Axes, synced with active style */}
+          {(() => {
+            const infoIdx = hoveredGlyphIdx ?? selectedMapGlyphIndex;
+            const info = infoIdx !== null ? filteredGlyphs.find((g) => g.index === infoIdx) : null;
+            return (
+              <div id={`glyph-map-${testerId}`} className="border-t border-vintage-ink/20 scroll-mt-24">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 md:px-8 py-4 border-b border-vintage-ink/15 bg-vintage-paper">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Grid size={14} className="text-vintage-accent shrink-0" />
+                    <h4 className="text-[10px] font-sans font-bold uppercase tracking-[0.28em] text-vintage-ink">
+                      Glyph Map
+                    </h4>
+                    <span className="font-mono text-[11px] text-vintage-ink/65">
+                      {filteredGlyphs.length} glyphs
+                    </span>
+                    <span className="font-mono text-xs font-semibold text-vintage-accent truncate min-w-[7rem]">
+                      {info ? `${info.char ? info.char + ' ' : ''}#${info.index}${info.name ? ' · ' + info.name : ''}` : ''}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {gridOptions.map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => {
+                          setMapGridSize(size);
+                          setCurrentPage(1);
+                        }}
+                        className={`h-8 px-2.5 font-mono text-[11px] font-semibold border transition-colors cursor-pointer ${
+                          mapGridSize === size
+                            ? 'bg-vintage-ink text-vintage-paper border-vintage-ink'
+                            : 'bg-white text-vintage-ink border-vintage-ink/20 hover:border-vintage-ink'
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    ))}
+                    <span className="w-px h-5 bg-vintage-ink/20 mx-1" />
+                    <span className="font-mono text-[11px] font-semibold text-vintage-ink/70 mr-1 select-none">
+                      {currentPage} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Previous glyph page"
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                      className="w-8 h-8 border border-vintage-ink/20 bg-white text-vintage-ink inline-flex items-center justify-center disabled:opacity-30 hover:border-vintage-ink transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next glyph page"
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={currentPage >= totalPages}
+                      className="w-8 h-8 border border-vintage-ink/20 bg-white text-vintage-ink inline-flex items-center justify-center disabled:opacity-30 hover:border-vintage-ink transition-colors cursor-pointer"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                </div>
+
+                {paginatedGlyphs.length === 0 ? (
+                  <div className="px-6 py-10 font-mono text-xs uppercase tracking-widest text-vintage-ink/60">
+                    {isLoadingGlyphs ? 'Loading glyphs…' : 'No glyphs available'}
+                  </div>
+                ) : (
+                  <div
+                    className="w-full grid content-start border-l border-vintage-ink/15 bg-white/50"
+                    style={{ gridTemplateColumns: `repeat(${mapGridSize}, minmax(0, 1fr))` }}
+                    onMouseLeave={() => setHoveredGlyphIdx(null)}
+                  >
+                    {paginatedGlyphs.map((item, idx) => {
+                      const isSelected = selectedMapGlyphIndex === item.index;
+                      const isHovered = !isSelected && hoveredGlyphIdx === item.index;
+                      const glyphColor = isSelected ? '#F8F5EE' : isHovered ? '#8c5a2b' : '#1a1714';
+                      return (
+                        <div
+                          key={item.index ?? idx}
+                          onClick={() => setSelectedMapGlyphIndex(isSelected ? null : item.index)}
+                          onMouseEnter={() => setHoveredGlyphIdx(item.index)}
+                          className={`aspect-square flex items-center justify-center p-1 border-b border-r border-vintage-ink/15 transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-vintage-ink'
+                              : isHovered
+                                ? 'bg-vintage-accent/10 shadow-[inset_0_0_0_1px_rgba(140,90,43,0.45)]'
+                                : 'bg-transparent'
+                          }`}
+                        >
+                          <div className="w-full h-full flex items-center justify-center pointer-events-none">
+                            {renderGlyphSvg(item.index, currentGlyphSize, glyphColor) || (
+                              item.char ? (
+                                <span
+                                  className="leading-none"
+                                  style={{ ...commonFontStyle, fontSize: `${currentGlyphSize}px`, color: glyphColor }}
+                                >
+                                  {item.char}
+                                </span>
+                              ) : (
+                                <span className="text-[9px] font-mono opacity-50" style={{ color: glyphColor }}>
+                                  #{item.index}
+                                </span>
+                              )
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>

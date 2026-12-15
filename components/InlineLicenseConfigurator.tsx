@@ -342,7 +342,7 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
           <h2 className="text-3xl sm:text-5xl font-display tracking-tight text-vintage-ink">
             License <span className="italic text-vintage-accent">{font.name}</span>
           </h2>
-          <p className="mt-2.5 text-sm font-serif italic text-vintage-ink/70">
+          <p className="mt-2.5 text-sm font-sans text-vintage-ink/80 leading-relaxed">
             Configure your package and exact usage scale on one screen — instant download, commercial license certificate, and VIP Canvas Studio access included.
           </p>
         </div>
@@ -606,7 +606,7 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
                   ${subtotal.toLocaleString()}
                 </span>
               </div>
-              <p className="text-[11px] font-serif italic text-vintage-ink/60">
+              <p className="text-xs font-sans text-vintage-ink/80">
                 Perpetual commercial license · No recurring subscription.
               </p>
             </div>

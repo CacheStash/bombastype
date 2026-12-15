@@ -165,7 +165,7 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
           Try <span className="italic text-vintage-accent">{font.name}</span> for Free
         </h3>
 
-        <p className="text-sm font-serif text-vintage-ink/75 leading-relaxed mt-2">
+        <p className="text-sm font-sans text-vintage-ink/85 leading-relaxed mt-2">
           Enter your email to download the trial ZIP for personal projects, portfolios, and client pitches. Your trial will also be saved in your Buyer Dashboard for 24/7 re-download.
         </p>
 

@@ -579,7 +579,10 @@ export default function Home() {
         </section>
       )}
 
-      {/* 4. Handpicked Fonts Section (Paling Bawah) */}
+      {/* 4. Storewide Promotion Banner (Above Handpicked Fonts) */}
+      <HomePromoSection />
+
+      {/* 5. Handpicked Fonts Section (Paling Bawah) */}
       <section className="mb-16 md:mb-24 relative z-10 px-4 md:px-8 lg:px-12 w-full mx-auto">
         <div className="divider">
           <h2 className="text-3xl md:text-5xl font-script capitalize">Handpicked Fonts</h2>
@@ -607,8 +610,6 @@ export default function Home() {
           ))}
         </div>
       </section>
-
-      <HomePromoSection />
     </div>
   );
 }

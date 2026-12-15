@@ -80,12 +80,12 @@ const CartPage: React.FC = () => {
                         </p>
                       )}
                       {(item.metadata as any)?.mpv && (
-                        <p className="text-xs font-serif italic text-vintage-ink/75 leading-relaxed">
+                        <p className="text-sm font-sans text-vintage-ink/85 leading-relaxed">
                           {(item.metadata as any).mpv}
                         </p>
                       )}
                       {(item.metadata as any)?.licensed_to && (
-                        <p className="font-mono text-[11px] text-vintage-ink/60">
+                        <p className="font-mono text-xs text-vintage-ink/80">
                           Licensed to: <strong className="text-vintage-ink">{(item.metadata as any).licensed_to}</strong>
                         </p>
                       )}
@@ -126,7 +126,7 @@ const CartPage: React.FC = () => {
                           <span className="block text-lg font-display capitalize leading-tight text-vintage-ink">
                             {f.name}
                           </span>
-                          <span className="block text-[10px] font-mono text-vintage-ink/55">
+                          <span className="block text-xs font-mono font-semibold text-vintage-ink/80 mt-0.5">
                             From ${f.price || 25}
                           </span>
                         </button>
@@ -160,7 +160,7 @@ const CartPage: React.FC = () => {
                 </div>
               </div>
 
-              <p className="text-xs font-serif italic text-vintage-ink/70 leading-relaxed">
+              <p className="text-sm font-sans text-vintage-ink/85 leading-relaxed">
                 Promo codes and affiliate discounts can be applied on the next step. All commercial licenses are one-time perpetual purchases with instant ZIP download and VIP Canvas Studio access.
               </p>
 
@@ -187,7 +187,7 @@ const CartPage: React.FC = () => {
           <div className="border border-vintage-ink/20 bg-white text-center py-24 px-6 flex flex-col items-center">
             <ShoppingBag size={44} className="text-vintage-ink/20 mb-5" />
             <h2 className="text-3xl font-display text-vintage-ink mb-2">Your Shopping Bag is Empty</h2>
-            <p className="text-sm font-serif italic text-vintage-ink/65 mb-8 max-w-md">
+            <p className="text-sm font-sans text-vintage-ink/80 mb-8 max-w-md leading-relaxed">
               Explore our catalog of vintage display, script, and layered typefaces to configure a commercial license.
             </p>
             <Link
