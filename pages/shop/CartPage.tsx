@@ -4,21 +4,22 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
-import { ArrowRight, X, ShoppingBag, DollarSign, Plus } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, Trash2, X, ShoppingBag, ArrowUpRight } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { supabase } from '../../lib/supabase';
 import { getFontSlug } from '../../utils/fontCache';
-import CartItem from './CartItem'; 
 
 const CartPage: React.FC = () => {
   const { cart, removeFromCart } = useCart();
   const navigate = useNavigate();
-  const total = cart.reduce((acc, curr) => acc + curr.price, 0);
-  const [mounted, setMounted] = useState(false);
+  const total = cart.reduce((acc, curr) => acc + (Number(curr.price) || 0), 0);
   const [pairFonts, setPairFonts] = useState<any[]>([]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
+  }, []);
 
   useEffect(() => {
     if (cart.length === 0) {
@@ -38,160 +39,167 @@ const CartPage: React.FC = () => {
       });
   }, [cart]);
 
-  useEffect(() => {
-    setMounted(true);
-    const originalStyle = window.getComputedStyle(document.body).overflow;
-    document.body.style.overflow = 'hidden';
-    
-    return () => {
-      document.body.style.overflow = originalStyle;
-    };
-  }, []);
-
-  if (!mounted) return null;
-
-  return createPortal(
-    <div className="fixed inset-0 z-9999 flex items-center justify-center p-4 bg-vintage-ink/60 backdrop-blur-md">
-      
-      {/* Overlay Hitam Clickable */}
-      <div 
-        className="absolute inset-0 transition-opacity" 
-        onClick={() => navigate(-1)} 
-      />
-
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.95, y: 30 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 30 }}
-        onClick={(e) => e.stopPropagation()}
-       className="w-full max-w-xl bg-vintage-paper border border-vintage-ink/20 relative text-vintage-ink overflow-hidden shadow-[0_30px_100px_rgba(0,0,0,0.5)]"
-       >
-        {/* CLOSE BUTTON */}
-        <button 
-          onClick={() => navigate(-1)} 
-          className="absolute top-6 right-6 z-50 p-2 hover:rotate-90 transition-transform duration-500 text-vintage-ink/40 hover:text-vintage-ink"
-        >
-          <X size={24} />
-        </button>
-
-        <div className="p-6 md:p-10 pt-10 pb-10 overflow-y-auto max-h-[88vh] custom-scrollbar">
-          
-          {/* HEADER SECTION (Sync with Checkout/Policy) */}
-          <div className="text-center mb-8 border-b border-vintage-ink/10 pb-6">
-            <motion.p 
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-[9px] md:text-[11px] uppercase tracking-[0.3em] font-bold text-vintage-accent mb-2"
-            >
-              Transaction Review
-            </motion.p>
-            <motion.h1 
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              className="text-3xl md:text-5xl font-display leading-tight tracking-tighter normal-case mb-2"
-            >
-              Order Summary
-            </motion.h1>
-            <motion.p 
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="text-xs md:text-sm italic text-vintage-ink/60 max-w-sm mx-auto leading-relaxed normal-case"
-            >
-              Review your selected licenses before proceeding to secure checkout.
-            </motion.p>
+  return (
+    <div className="min-h-screen bg-vintage-background text-vintage-ink px-5 sm:px-8 py-12 sm:py-16">
+      <div className="w-full max-w-6xl mx-auto">
+        {/* HEADER */}
+        <div className="flex items-end justify-between gap-4 pb-8 border-b border-vintage-ink/20 mb-10">
+          <div>
+            <span className="font-sans text-[10px] font-bold uppercase tracking-[0.28em] text-vintage-accent block mb-2">
+              BombasType · Order Review
+            </span>
+            <h1 className="text-4xl sm:text-5xl font-display tracking-tight text-vintage-ink">
+              Shopping <span className="italic text-vintage-accent">Bag</span>
+            </h1>
           </div>
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="w-10 h-10 border border-vintage-ink/20 bg-white hover:border-vintage-ink flex items-center justify-center text-vintage-ink/70 hover:text-vintage-ink transition-colors cursor-pointer"
+            aria-label="Go back"
+          >
+            <X size={18} />
+          </button>
+        </div>
 
-          {/* ITEM LIST SECTION */}
-          {cart.length > 0 ? (
-            <>
-              <div className="space-y-4 mb-6">
-                {cart.map(item => (
-                  <CartItem key={item.cartId} item={item} onRemove={removeFromCart} />
+        {cart.length > 0 ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* LEFT: ITEMIZED CART + RECOMMENDED PAIRINGS */}
+            <div className="lg:col-span-7 space-y-8">
+              <div className="border border-vintage-ink/20 bg-white divide-y divide-vintage-ink/15">
+                {cart.map((item) => (
+                  <div key={item.cartId} className="p-5 sm:p-6 flex items-start justify-between gap-4">
+                    <div className="space-y-1.5 min-w-0">
+                      <h3 className="text-2xl font-display text-vintage-ink leading-tight">{item.name}</h3>
+                      <p className="font-mono text-[11px] uppercase tracking-wider text-vintage-accent font-semibold">
+                        {item.tier} · {Array.isArray(item.usages) ? item.usages.join(', ') : ''}
+                      </p>
+                      {(item.metadata as any)?.package_label && (
+                        <p className="text-xs font-sans text-vintage-ink/70">
+                          {(item.metadata as any).package_label}
+                        </p>
+                      )}
+                      {(item.metadata as any)?.mpv && (
+                        <p className="text-xs font-serif italic text-vintage-ink/75 leading-relaxed">
+                          {(item.metadata as any).mpv}
+                        </p>
+                      )}
+                      {(item.metadata as any)?.licensed_to && (
+                        <p className="font-mono text-[11px] text-vintage-ink/60">
+                          Licensed to: <strong className="text-vintage-ink">{(item.metadata as any).licensed_to}</strong>
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="text-right shrink-0 space-y-2">
+                      <div className="font-mono text-xl font-bold text-vintage-ink">
+                        ${Number(item.price).toFixed(2)}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(item.cartId)}
+                        className="inline-flex items-center gap-1 text-[10px] font-sans font-bold uppercase tracking-wider text-vintage-ink/50 hover:text-red-700 transition-colors cursor-pointer"
+                      >
+                        <Trash2 size={12} /> Remove
+                      </button>
+                    </div>
+                  </div>
                 ))}
               </div>
-              
-              {/* TOTAL SECTION (Sync with Checkout) */}
-              <div className="border-t border-vintage-ink/20 pt-5 flex justify-between items-start mb-6">
-                <div className="flex flex-col">
-                  <span className="text-[10px] font-bold tracking-[0.3em] text-vintage-accent uppercase">
-                    Total Investment
-                  </span>
-                  <span className="text-[10px] font-bold text-vintage-ink/40 tracking-widest mt-1 uppercase">
-                    TAX & FEES INCLUDED
-                  </span>
-                </div>
-                
-                <div className="flex items-start text-vintage-ink">
-                  <DollarSign size={25} className="mt-5 text-vintage-accent" strokeWidth={2.5} />
-                  <span className="text-5xl md:text-7xl font-display tracking-tighter leading-none font-medium">
-                    {total}
-                  </span>
-                </div>
-              </div>
 
-              {/* ACTION BUTTON */}
-              <button 
-                onClick={() => navigate('/checkout')}
-                className="vintage-btn bg-vintage-ink! text-vintage-background! w-full py-6 flex items-center justify-center gap-4 transition-all duration-500 hover:opacity-90 group"
-              >
-                <span className="text-[11px] font-bold tracking-[0.4em] uppercase">Proceed to Checkout</span>
-                <ArrowRight size={20} className="group-hover:translate-x-2 transition-transform" />
-              </button>
-
-              {/* PAIR WITH UPSELL */}
               {pairFonts.length > 0 && (
-                <div className="mt-10 pt-8 border-t border-vintage-ink/15">
-                  <span className="text-[9px] font-bold uppercase tracking-[0.3em] text-vintage-accent block mb-4">
+                <div className="border border-vintage-ink/20 bg-vintage-paper/60 p-6">
+                  <span className="font-sans text-[10px] font-bold uppercase tracking-[0.25em] text-vintage-accent block mb-4">
                     Pair With Another Typeface
                   </span>
                   <div className="space-y-2.5">
                     {pairFonts.map((f) => (
-                      <div key={f.id} className="flex items-center justify-between gap-3 p-3 border border-vintage-ink/15 bg-white/40">
+                      <div
+                        key={f.id}
+                        className="flex items-center justify-between gap-3 p-3.5 border border-vintage-ink/15 bg-white"
+                      >
                         <button
                           type="button"
                           onClick={() => navigate(`/font/${getFontSlug(f)}`)}
                           className="text-left hover:text-vintage-accent transition-colors cursor-pointer"
                         >
-                          <span className="block text-base font-display capitalize leading-tight">{f.name}</span>
-                          <span className="block text-[10px] font-mono text-vintage-ink/50">From ${f.price || 25}</span>
+                          <span className="block text-lg font-display capitalize leading-tight text-vintage-ink">
+                            {f.name}
+                          </span>
+                          <span className="block text-[10px] font-mono text-vintage-ink/55">
+                            From ${f.price || 25}
+                          </span>
                         </button>
                         <button
                           type="button"
                           onClick={() => navigate(`/font/${getFontSlug(f)}`)}
-                          className="px-3 py-1.5 border border-vintage-ink/30 text-[9px] font-bold uppercase tracking-widest flex items-center gap-1 hover:bg-vintage-ink hover:text-vintage-paper transition-colors shrink-0 cursor-pointer"
+                          className="px-3.5 py-1.5 border border-vintage-ink/25 bg-vintage-paper text-[10px] font-sans font-bold uppercase tracking-widest inline-flex items-center gap-1 hover:bg-vintage-ink hover:text-vintage-paper transition-colors shrink-0 cursor-pointer"
                         >
-                          Explore →
+                          Explore <ArrowUpRight size={12} />
                         </button>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
-            </>
-          ) : (
-            /* EMPTY STATE */
-            <div className="text-center py-24 flex flex-col items-center">
-              <ShoppingBag size={48} className="text-vintage-ink/10 mb-6" />
-              <p className="text-[10px] font-bold text-vintage-ink/30 uppercase tracking-[0.3em] mb-8">
-                Your cart is currently empty
-              </p>
-              <button 
-                onClick={() => navigate('/fonts')}
-                className="vintage-btn px-10 py-4 text-[10px] font-bold tracking-[0.3em] hover:bg-vintage-ink hover:text-vintage-paper uppercase"
-              >
-                Browse Our Archive
-              </button>
             </div>
-          )}
-        </div>
 
-        {/* FOOTER DECORATION */}
-        <div className="h-3 w-full bg-vintage-ink/5" />
-      </motion.div>
-    </div>,
-    document.body
+            {/* RIGHT: STICKY ORDER SUMMARY */}
+            <div className="lg:col-span-5 lg:sticky lg:top-28 border border-vintage-ink/20 bg-white p-6 sm:p-8 space-y-6 shadow-xs">
+              <div className="border-b border-vintage-ink/15 pb-4">
+                <span className="font-sans text-[10px] font-bold uppercase tracking-[0.25em] text-vintage-accent block mb-1">
+                  Order Summary
+                </span>
+                <div className="flex items-baseline justify-between">
+                  <span className="text-xs font-sans uppercase tracking-wider text-vintage-ink/60">
+                    {cart.length} {cart.length === 1 ? 'Item' : 'Items'}
+                  </span>
+                  <span className="font-mono text-3xl font-bold text-vintage-ink">
+                    ${total.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-xs font-serif italic text-vintage-ink/70 leading-relaxed">
+                Promo codes and affiliate discounts can be applied on the next step. All commercial licenses are one-time perpetual purchases with instant ZIP download and VIP Canvas Studio access.
+              </p>
+
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => navigate('/checkout')}
+                  className="vintage-btn btn-reverse w-full py-4 text-[11px] font-bold uppercase tracking-[0.22em] flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  Proceed to Checkout <ArrowRight size={14} />
+                </button>
+
+                <Link
+                  to="/fonts"
+                  className="w-full py-3 border border-vintage-ink/20 bg-vintage-paper/50 hover:border-vintage-ink text-vintage-ink text-[10px] font-sans font-bold uppercase tracking-[0.2em] flex items-center justify-center transition-colors"
+                >
+                  Continue Browsing Fonts
+                </Link>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* EMPTY STATE */
+          <div className="border border-vintage-ink/20 bg-white text-center py-24 px-6 flex flex-col items-center">
+            <ShoppingBag size={44} className="text-vintage-ink/20 mb-5" />
+            <h2 className="text-3xl font-display text-vintage-ink mb-2">Your Shopping Bag is Empty</h2>
+            <p className="text-sm font-serif italic text-vintage-ink/65 mb-8 max-w-md">
+              Explore our catalog of vintage display, script, and layered typefaces to configure a commercial license.
+            </p>
+            <Link
+              to="/fonts"
+              className="vintage-btn btn-reverse px-8 py-3.5 text-[11px] font-bold uppercase tracking-[0.22em] inline-flex items-center gap-2"
+            >
+              Explore Now <ArrowRight size={14} />
+            </Link>
+          </div>
+        )}
+      </div>
+    </div>
   );
 };
 

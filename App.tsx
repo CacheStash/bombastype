@@ -104,7 +104,7 @@ const ScrollToHash = () => {
           element.scrollIntoView({ behavior: 'smooth' });
         }, 100);
       }
-    } else if (!pathname.startsWith('/cart')) {
+    } else {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, [hash, pathname]);
