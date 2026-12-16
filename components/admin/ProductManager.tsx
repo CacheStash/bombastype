@@ -336,6 +336,12 @@ const ProductManager = () => {
     }
   };
 
+  const handleUpdateBadge = async (font: any, badgeValue: string) => {
+    const nextMeta = { ...(font.metadata || {}), badge: badgeValue === 'NONE' ? null : badgeValue };
+    setFonts((prev) => prev.map((x) => (x.id === font.id ? { ...x, metadata: nextMeta } : x)));
+    await supabase.from('fonts').update({ metadata: nextMeta }).eq('id', font.id);
+  };
+
   // --- LOGIC: SEARCH, FILTER (LAYERED / VARIABLE) & PAGINATION ---
   const VAR_FILE_RE = /(\bvar\b|\bvariable\b|\bvf\b|-var\b|_var\b)/i;
   const filteredFonts = fonts.filter(f => {
@@ -574,6 +580,20 @@ const ProductManager = () => {
                         >
                           <Sparkles size={14} fill={f.metadata?.is_handpicked ? "currentColor" : "none"} />
                         </button>
+                        <select
+                          aria-label={`Badge for ${f.name}`}
+                          value={f.metadata?.badge || 'NONE'}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => handleUpdateBadge(f, e.target.value)}
+                          className="ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold uppercase border border-vintage-ink/25 bg-white text-vintage-ink cursor-pointer"
+                        >
+                          <option value="NONE">No Tag</option>
+                          <option value="NEW">NEW</option>
+                          <option value="UPDATED">UPDATED</option>
+                          <option value="HOT">HOT</option>
+                          <option value="LAYERED">LAYERED</option>
+                          <option value="VARIABLE">VARIABLE</option>
+                        </select>
                       </div>
                     </td>
                     

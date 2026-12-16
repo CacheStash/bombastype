@@ -1710,7 +1710,7 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
             const infoIdx = hoveredGlyphIdx ?? selectedMapGlyphIndex;
             const info = infoIdx !== null ? filteredGlyphs.find((g) => g.index === infoIdx) : null;
             return (
-              <div id={`glyph-map-${testerId}`} className="border-t border-vintage-ink/20 scroll-mt-24">
+              <div id={`glyph-map-${testerId}`} className="border-t border-vintage-ink/20 scroll-mt-24 overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 md:px-8 py-4 border-b border-vintage-ink/15 bg-vintage-paper">
                   <div className="flex items-center gap-3 min-w-0">
                     <Grid size={14} className="text-vintage-accent shrink-0" />
@@ -1774,7 +1774,7 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
                   </div>
                 ) : (
                   <div
-                    className="w-full grid content-start border-l border-vintage-ink/15 bg-white/50"
+                    className="w-[calc(100%+1px)] -mr-px -mb-px grid content-start bg-white/50"
                     style={{ gridTemplateColumns: `repeat(${mapGridSize}, minmax(0, 1fr))` }}
                     onMouseLeave={() => setHoveredGlyphIdx(null)}
                   >

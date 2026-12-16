@@ -23,6 +23,7 @@ import { useCart } from '../context/CartContext';
 import { loadProtectedFontFace, appendMetricProjectionParam, projectDisplayText } from '../utils/secureFontLoader';
 import { SpecimenMarquee } from '../components/SpecimenMarquee';
 import { ThumbnailMarquee } from '../components/ThumbnailMarquee';
+import VintageProofSheet from '../components/VintageProofSheet';
 import { setCachedFonts, setCachedPromos, getFontSlug } from '../utils/fontCache';
 
 // --- HELPERS & CONSTANTS ---
@@ -411,30 +412,48 @@ const Fonts: React.FC = () => {
             </div>
           ) : currentFonts.length > 0 ? (
             <AnimatePresence mode="wait">
-              <motion.div 
-                key={viewMode}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className={`grid gap-8 ${viewMode === 'thumbnail' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5'}`}
-              >
-                {currentFonts.map((font) => {
-                  const promo = getActivePromo(font.id);
-                  const primaryIdx = font.metadata?.primary_font_index || 0;
-                  const props = {
-                    key: font.id,
-                    font,
-                    promo,
-                    onTryFree: () => openTryFree(font),
-                    onView: () => navigate(`/font/${getFontSlug(font)}`),
-                    affiliateCode,
-                    copiedFontId,
-                    onCopyAffiliate: handleCopyAffiliate,
-                    isFontReady: !!loadedPreviewFonts[`${font.name}-preview-${primaryIdx}`]
-                  };
-                  return viewMode === 'thumbnail' ? <ThumbnailCard {...props} /> : <CharacterCard {...props} />;
-                })}
-              </motion.div>
+              {viewMode === 'character' ? (
+                <motion.div
+                  key="character-proof-sheet"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <VintageProofSheet
+                    fonts={currentFonts}
+                    loading={loading}
+                    onTryFree={openTryFree}
+                    title="BombasType Catalog"
+                    affiliateCode={affiliateCode}
+                    copiedFontId={copiedFontId}
+                    onCopyAffiliate={handleCopyAffiliate}
+                  />
+                </motion.div>
+              ) : (
+                <motion.div 
+                  key={viewMode}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="grid gap-8 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                >
+                  {currentFonts.map((font) => {
+                    const promo = getActivePromo(font.id);
+                    return (
+                      <ThumbnailCard
+                        key={font.id}
+                        font={font}
+                        promo={promo}
+                        onTryFree={() => openTryFree(font)}
+                        onView={() => navigate(`/font/${getFontSlug(font)}`)}
+                        affiliateCode={affiliateCode}
+                        copiedFontId={copiedFontId}
+                        onCopyAffiliate={handleCopyAffiliate}
+                      />
+                    );
+                  })}
+                </motion.div>
+              )}
             </AnimatePresence>
           ) : (
             <div className="text-center py-20 opacity-40 font-bold uppercase tracking-widest">No matching fonts found.</div>

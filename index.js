@@ -2943,18 +2943,24 @@ ${fontUrls}
               const isSingle = Boolean(item.metadata?.is_single_style);
               let effBase = fullBase;
               if (isSingle) {
-                const styleLabelHint = String(item.metadata?.selected_style_label || item.metadata?.selected_style_file || item.name || '');
-                const styleHint = `${item.metadata?.selected_style_file || ''} ${styleLabelHint}`;
-                if (VAR_STYLE_RE.test(styleHint)) {
-                  effBase = fullBase;
-                } else if (LAYER_EFF_RE.test(styleLabelHint) || LIGHT_THIN_RE.test(styleLabelHint)) {
-                  effBase = Math.max(10, Math.round(fullBase * 0.48));
-                } else if (MID_WEIGHT_RE.test(styleLabelHint)) {
-                  effBase = Math.max(11, Math.round(fullBase * 0.62));
-                } else if (HIGH_WEIGHT_RE.test(styleLabelHint)) {
-                  effBase = Math.max(12, Math.round(fullBase * 0.74));
+                const selFile = item.metadata?.selected_style_file || '';
+                const manualOverride = Number(dbFont.metadata?.single_style_prices?.[selFile]);
+                if (Number.isFinite(manualOverride) && manualOverride > 0) {
+                  effBase = Math.round(manualOverride);
                 } else {
-                  effBase = Math.max(10, Math.round(fullBase * 0.55));
+                  const styleLabelHint = String(item.metadata?.selected_style_label || selFile || item.name || '');
+                  const styleHint = `${selFile} ${styleLabelHint}`;
+                  if (VAR_STYLE_RE.test(styleHint)) {
+                    effBase = fullBase;
+                  } else if (LAYER_EFF_RE.test(styleLabelHint) || LIGHT_THIN_RE.test(styleLabelHint)) {
+                    effBase = Math.max(10, Math.round(fullBase * 0.48));
+                  } else if (MID_WEIGHT_RE.test(styleLabelHint)) {
+                    effBase = Math.max(11, Math.round(fullBase * 0.62));
+                  } else if (HIGH_WEIGHT_RE.test(styleLabelHint)) {
+                    effBase = Math.max(12, Math.round(fullBase * 0.74));
+                  } else {
+                    effBase = Math.max(10, Math.round(fullBase * 0.55));
+                  }
                 }
               }
               const isCorp = Boolean(item.metadata?.is_corporate) || String(item.tier || '').toUpperCase() === 'CORPORATE' || (Array.isArray(item.usages) && item.usages.includes('ALL-IN-ONE'));

@@ -124,8 +124,14 @@ function computeSingleStyleBase(
   fileName: string,
   fontName: string,
   _allFiles: string[],
-  _font?: any
+  font?: any
 ): number {
+  // 0. Manual admin override if configured in metadata.single_style_prices
+  const manualMap = font?.metadata?.single_style_prices;
+  if (manualMap && typeof manualMap === 'object') {
+    const manualVal = Number(manualMap[fileName]);
+    if (Number.isFinite(manualVal) && manualVal > 0) return Math.round(manualVal);
+  }
   const label = cleanStyleLabel(fileName, fontName);
   const raw = `${fileName} ${label}`;
   // 1. Variable font IS the full family -> 100%

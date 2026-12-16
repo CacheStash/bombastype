@@ -15,6 +15,7 @@ import { SpecimenMarquee } from '../components/SpecimenMarquee';
 import { ThumbnailMarquee } from '../components/ThumbnailMarquee';
 import { setCachedFonts, getFontSlug } from '../utils/fontCache';
 import HomePromoSection from '../components/HomePromoSection';
+import VintageProofSheet from '../components/VintageProofSheet';
 
 // --- SUB-COMPONENTS: STYLING ELEMENTS ---
 const SlantedSpacer = () => (
@@ -582,33 +583,20 @@ export default function Home() {
       {/* 4. Storewide Promotion Banner (Above Handpicked Fonts) */}
       <HomePromoSection />
 
-      {/* 5. Handpicked Fonts Section (Paling Bawah) */}
+      {/* 5. Handpicked Fonts Section (Vintage Proof Sheet — Card & List View, No Scroll Deck) */}
       <section className="mb-16 md:mb-24 relative z-10 px-4 md:px-8 lg:px-12 w-full mx-auto">
-        <div className="divider">
+        <div className="divider mb-10">
           <h2 className="text-3xl md:text-5xl font-script capitalize">Handpicked Fonts</h2>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mt-10 items-stretch">
-          {!loading && recentFonts.map((font) => (
-            <FontCard 
-              key={font.id}
-              fontName={font.name} 
-              price={font.price} 
-              primaryIndex={font.metadata?.primary_font_index || 0}
-              primaryFile={Array.isArray(font.font_files) ? font.font_files[font.metadata?.primary_font_index || 0] : font.file_url}
-              isFontReady={!!loadedPreviewFonts[`${font.name}-preview-${font.metadata?.primary_font_index || 0}`]}
-              onTryFree={() => openTryFree(font)}
-              onClick={() => navigate(`/font/${getFontSlug(font)}`)}
-              affiliateCode={affiliateCode}
-              isCopied={copiedFontId === font.id}
-              onCopyAffiliate={() => {
-                if (!affiliateCode) return;
-                navigator.clipboard.writeText(`${window.location.origin}/c/${affiliateCode}/${font.id}`);
-                setCopiedFontId(font.id);
-                setTimeout(() => setCopiedFontId(null), 2000);
-              }}
-            />
-          ))}
-        </div>
+        <VintageProofSheet
+          fonts={recentFonts}
+          loading={loading}
+          onTryFree={openTryFree}
+          title="Handpicked Archive"
+          affiliateCode={affiliateCode}
+          copiedFontId={copiedFontId}
+          onCopyAffiliate={handleCopyAffiliate}
+        />
       </section>
     </div>
   );

@@ -214,6 +214,15 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
   const [previewFontsReady, setPreviewFontsReady] = useState<Record<number, boolean>>({});
   const [draggedImgIndex, setDraggedImgIndex] = useState<number | null>(null);
   const [draggedStackIndex, setDraggedStackIndex] = useState<number | null>(null);
+  const [singleStylePrices, setSingleStylePrices] = useState<Record<string, string>>(() => {
+    const raw = initialData?.metadata?.single_style_prices;
+    if (!raw || typeof raw !== 'object') return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (v !== null && v !== undefined && String(v).trim() !== '') out[k] = String(v);
+    }
+    return out;
+  });
 
   // Load existing font files untuk live stacking preview di Admin (sinkron 1:1 dengan TypeTester)
   useEffect(() => {
@@ -462,6 +471,11 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
         metadata: {
           ...initialData?.metadata,
           trial_files: mergedTrialFiles,
+          single_style_prices: Object.fromEntries(
+            Object.entries(singleStylePrices)
+              .map(([k, v]) => [k, Math.round(Number(v))])
+              .filter(([, n]) => Number.isFinite(n as number) && (n as number) > 0)
+          ),
           primary_font_index: primaryFontIndex < totalFontCount ? primaryFontIndex : 0,
           is_layered: isLayered,
           layer_font_indices: isLayered 
@@ -1037,14 +1051,98 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
         </div>
       </div>
 
-      {/* TRIAL FILES (MULTIPLE SUPPORT) */}
+      {/* SINGLE-STYLE PRICING OVERRIDES (AUTO FORMULA + MANUAL EDIT) */}
+      {existingFontFiles.length > 1 && (() => {
+        const familyBase = Math.max(10, Number(price || 25));
+        const calcAutoPrice = (file: string) => {
+          const clean = String(file).split('/').pop()?.replace(/^\d{10,}-/, '').replace(/\.[^/.]+$/, '') || file;
+          if (/(\bvar\b|\bvariable\b|\bvf\b|-var\b|_var\b)/i.test(clean)) return familyBase;
+          if (/(shadow|extrude|outline|inline|bevel|shade|3d|inner|layer|deco|fill|engraved|drop)/i.test(clean)) return Math.max(10, Math.round(familyBase * 0.48));
+          if (/(thin|hairline|extralight|ultralight|light)/i.test(clean)) return Math.max(10, Math.round(familyBase * 0.48));
+          if (/(medium|semibold|demibold|demi)/i.test(clean)) return Math.max(11, Math.round(familyBase * 0.62));
+          if (/(regular|bold|black|heavy|ultra|book|roman|rough|base|solid|italic)/i.test(clean)) return Math.max(12, Math.round(familyBase * 0.74));
+          return Math.max(10, Math.round(familyBase * 0.55));
+        };
+        return (
+          <div className="p-6 border border-vintage-ink/20 bg-white space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-vintage-ink/15 pb-3">
+              <div>
+                <span className="font-bold text-[11px] uppercase tracking-[0.2em] text-vintage-ink block">
+                  Single-Style Pricing (Auto Formula + Manual Override)
+                </span>
+                <p className="text-xs font-sans text-vintage-ink/70 mt-0.5">
+                  Leave blank to use automatic weight-tiered pricing, or enter a custom USD price per individual style.
+                </p>
+              </div>
+              {Object.keys(singleStylePrices).length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSingleStylePrices({})}
+                  className="text-[10px] font-mono uppercase px-2.5 py-1 border border-vintage-ink/25 text-vintage-ink/70 hover:text-vintage-ink cursor-pointer"
+                >
+                  Reset All to Auto
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {existingFontFiles.map((file, idx) => {
+                const label = String(file).split('/').pop()?.replace(/^\d{10,}-/, '').replace(/\.[^/.]+$/, '') || file;
+                const autoVal = calcAutoPrice(file);
+                const manualVal = singleStylePrices[file] ?? '';
+                return (
+                  <div key={`ssp-${idx}`} className="flex items-center justify-between gap-3 p-3 border border-vintage-ink/15 bg-vintage-paper/45">
+                    <div className="min-w-0">
+                      <span className="block text-xs font-sans font-semibold text-vintage-ink truncate">{label}</span>
+                      <span className="block text-[11px] font-mono text-vintage-ink/65">
+                        Auto: ${autoVal} {manualVal ? `· Custom: $${manualVal}` : ''}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-xs font-mono text-vintage-ink/60">$</span>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        placeholder={String(autoVal)}
+                        value={manualVal}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setSingleStylePrices((prev) => {
+                            const next = { ...prev };
+                            if (v.trim() === '') delete next[file];
+                            else next[file] = v;
+                            return next;
+                          });
+                        }}
+                        className="w-20 h-8 px-2 bg-white border border-vintage-ink/25 focus:border-vintage-ink text-xs font-mono text-vintage-ink outline-none"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* TRIAL FILES (DRAG & DROP + MULTIPLE SUPPORT) */}
       <div className="space-y-2">
         <label className="block font-bold text-xs uppercase tracking-wider text-vintage-ink/70">
           Trial / Demo Files (.otf, .ttf, .woff2, .zip — Multiple Supported)
         </label>
-        <div className="border border-vintage-ink/20 p-4 bg-vintage-paper/60 relative space-y-3">
-          <input 
-            type="file" 
+        <div
+          onDragOver={handleDragOver}
+          onDrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const dropped = Array.from(e.dataTransfer.files || []);
+            if (dropped.length > 0) setTrialFiles((prev) => [...prev, ...dropped]);
+          }}
+          className="border-2 border-dashed border-vintage-ink/25 p-8 text-center hover:bg-vintage-ink/5 transition-colors bg-vintage-paper/50 relative space-y-3"
+        >
+          <input
+            type="file"
+            id="trialFilesInput"
             multiple
             accept=".zip,.ttf,.otf,.woff2"
             onChange={(e) => {
@@ -1052,10 +1150,16 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
               if (picked.length > 0) setTrialFiles((prev) => [...prev, ...picked]);
               e.target.value = '';
             }}
-            className="w-full text-xs font-mono text-vintage-ink cursor-pointer"
+            className="hidden"
           />
+          <label htmlFor="trialFilesInput" className="cursor-pointer block py-2">
+            <Plus className="mx-auto mb-2 text-vintage-ink/60" />
+            <p className="text-[10px] font-bold uppercase tracking-widest text-vintage-ink/65">
+              Drag &amp; Drop or Click to Add Trial Fonts (Multiple Supported)
+            </p>
+          </label>
           {(existingTrialFiles.length > 0 || trialFiles.length > 0) && (
-            <div className="space-y-1.5 pt-2 border-t border-vintage-ink/15">
+            <div className="space-y-1.5 pt-3 border-t border-vintage-ink/15 text-left">
               {existingTrialFiles.map((file, idx) => (
                 <div key={`ex-trial-${idx}`} className="flex justify-between items-center gap-2 text-xs font-mono">
                   <span className="truncate text-vintage-ink">
