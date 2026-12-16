@@ -178,14 +178,17 @@ export const VintageProofSheet: React.FC<VintageProofSheetProps> = ({
       )}
 
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-vintage-ink/15">
-          {Array.from({ length: pageSize && pageSize > 0 ? pageSize : 4 }, (_, i) => (
-            <div key={i} className="min-h-[320px] bg-vintage-paper p-5 animate-pulse" />
-          ))}
+        <div className="overflow-hidden">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 w-[calc(100%+1px)] -mr-px -mb-px bg-vintage-background">
+            {Array.from({ length: pageSize && pageSize > 0 ? pageSize : 4 }, (_, i) => (
+              <div key={i} className="min-h-[320px] bg-vintage-paper p-5 animate-pulse border-r border-b border-vintage-ink" />
+            ))}
+          </div>
         </div>
       ) : mode === 'cards' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-vintage-ink/15">
-          {visibleFonts.map((font, index) => {
+        <div className="overflow-hidden">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 w-[calc(100%+1px)] -mr-px -mb-px bg-vintage-background">
+            {visibleFonts.map((font, index) => {
             const id = String(font.id);
             const slug = getFontSlug(font);
             const file = getPrimaryFontFile(font);
@@ -210,7 +213,7 @@ export const VintageProofSheet: React.FC<VintageProofSheetProps> = ({
                     navigate(`/font/${slug}`);
                   }
                 }}
-                className="group relative min-h-[320px] sm:min-h-[340px] p-5 flex flex-col justify-between bg-vintage-background text-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper transition-colors duration-300 cursor-pointer overflow-hidden select-none"
+                className="group relative min-h-[320px] sm:min-h-[340px] p-5 flex flex-col justify-between bg-vintage-background text-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper border-r border-b border-vintage-ink transition-colors duration-300 cursor-pointer overflow-hidden select-none"
               >
                 {/* Hover Cover Background with Warm Vintage Espresso Scrim */}
                 {coverUrl && (
@@ -321,6 +324,7 @@ export const VintageProofSheet: React.FC<VintageProofSheetProps> = ({
               </div>
             );
           })}
+          </div>
         </div>
       ) : (
         /* LIST VIEW */
