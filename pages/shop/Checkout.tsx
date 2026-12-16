@@ -331,8 +331,9 @@ const Checkout: React.FC = () => {
         })
       });
 
-      const result = await response.json() as { error?: string };
+      const result = await response.json() as { error?: string; transactionId?: string };
       if (!response.ok) throw new Error(result.error || "API_CHECKOUT_FAILED");
+      const serverOrderId = result.transactionId || finalOrderId;
 
       if (subscribe) {
         await supabase.from('fontsubscribers').upsert(
@@ -354,7 +355,7 @@ const Checkout: React.FC = () => {
         markMilestoneClaimed(creatorMilestone.affiliateId, creatorMilestone.currentCycle, creatorMilestone.rawTier);
       }
       
-      dispatchMachine({ type: 'SETTLEMENT_SUCCESS', orderId: finalOrderId, items: [...cart] });
+      dispatchMachine({ type: 'SETTLEMENT_SUCCESS', orderId: serverOrderId, items: [...cart] });
       clearCart();
       setPendingPromoCode(null);
     } catch (err: any) {
@@ -376,11 +377,23 @@ const Checkout: React.FC = () => {
 
     try {
       const url = `/api/download-zip?file=${encodeURIComponent(fileName)}&order=${encodeURIComponent(targetOrder)}&type=${type}&email=${encodeURIComponent(email)}`;
+      const fetchHeaders: Record<string, string> = {};
+      if (session?.access_token) {
+        fetchHeaders['Authorization'] = `Bearer ${session.access_token}`;
+      }
       const res = await fetch(url, {
-        headers: { 'Authorization': session ? `Bearer ${session.access_token}` : '' }
+        headers: fetchHeaders
       });
       
-      if (!res.ok) throw new Error("UNAUTHORIZED_OR_FILE_NOT_FOUND");
+      if (!res.ok) {
+        let serverErr = "UNAUTHORIZED_OR_FILE_NOT_FOUND";
+        try {
+          const errText = await res.text();
+          const parsed = JSON.parse(errText);
+          serverErr = parsed?.message || parsed?.error || serverErr;
+        } catch (_) {}
+        throw new Error(serverErr);
+      }
 
       const blob = await res.blob();
       const urlBlob = window.URL.createObjectURL(blob);
@@ -422,8 +435,9 @@ const Checkout: React.FC = () => {
         })
       });
 
-      const result = await response.json() as { error?: string };
+      const result = await response.json() as { error?: string; transactionId?: string };
       if (!response.ok) throw new Error(result.error || "API_TRIAL_FAILED");
+      const serverOrderId = result.transactionId || orderId;
 
       if (subscribe) {
         await supabase.from('fontsubscribers').upsert(
@@ -431,7 +445,7 @@ const Checkout: React.FC = () => {
           { onConflict: 'email' }
         ).select();
       }
-      dispatchMachine({ type: 'SETTLEMENT_SUCCESS', orderId, items: [...cart] });
+      dispatchMachine({ type: 'SETTLEMENT_SUCCESS', orderId: serverOrderId, items: [...cart] });
       clearCart();
     } catch (err: any) {
       const msg = err.message === "TRIAL_ALREADY_CLAIMED" ? "DEMO_ALREADY_CLAIMED" : err.message;

@@ -3049,11 +3049,17 @@ ${fontUrls}
           ? verifiedCapture.id
           : `TRIAL-${crypto.randomUUID().slice(0, 10).toUpperCase()}`;
 
-        // 1. Cari/Update User (Logic Resetter)
-        const userCheckRes = await fetch(`${supabaseUrl}/rest/v1/fontbuyer?email=eq.${email}&select=id`, {
+        // 1. Cari/Update User (Normalized + URL-encoded agar email dengan '+' atau huruf besar aman)
+        const normalizedEmail = String(email || '').trim().toLowerCase();
+        if (!normalizedEmail || !normalizedEmail.includes('@')) {
+          return new Response(JSON.stringify({ error: "INVALID_EMAIL" }), {
+            status: 400, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+          });
+        }
+        const userCheckRes = await fetch(`${supabaseUrl}/rest/v1/fontbuyer?email=ilike.${encodeURIComponent(normalizedEmail)}&select=id`, {
           headers: { 'apikey': env.SUPABASE_SERVICE_ROLE_KEY, 'Authorization': `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }
         });
-        const userCheckData = await userCheckRes.json();
+        const userCheckData = userCheckRes.ok ? await userCheckRes.json() : [];
         let targetUserId;
 
         if (userCheckData && userCheckData.length > 0) {
@@ -3079,10 +3085,24 @@ ${fontUrls}
           const createRes = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
             method: 'POST',
             headers: { 'apikey': env.SUPABASE_SERVICE_ROLE_KEY, 'Authorization': `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password: transactionId, email_confirm: true })
+            body: JSON.stringify({ email: normalizedEmail, password: transactionId, email_confirm: true })
           });
           const createData = await createRes.json();
-          targetUserId = createData.id;
+          targetUserId = createData?.id;
+
+          // Fallback jika akun sudah ada di auth.users namun belum ada di tabel fontbuyer
+          if (!targetUserId) {
+            const listRes = await fetch(`${supabaseUrl}/auth/v1/admin/users?page=1&per_page=50&filter=${encodeURIComponent(normalizedEmail)}`, {
+              headers: { 'apikey': env.SUPABASE_SERVICE_ROLE_KEY, 'Authorization': `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }
+            });
+            if (listRes.ok) {
+              const listData = await listRes.json();
+              const matchedAuthUser = (listData?.users || []).find(
+                (u) => String(u.email || '').trim().toLowerCase() === normalizedEmail
+              );
+              if (matchedAuthUser?.id) targetUserId = matchedAuthUser.id;
+            }
+          }
 
           if (targetUserId) {
             await fetch(`${supabaseUrl}/rest/v1/fontbuyer`, {
@@ -3095,11 +3115,13 @@ ${fontUrls}
               },
               body: JSON.stringify({ 
                 id: targetUserId, 
-                email: email, 
+                email: normalizedEmail, 
                 full_name: name || null, 
                 address: address || null 
               })
             });
+          } else {
+            throw new Error("USER_PROVISIONING_FAILED");
           }
         }
 

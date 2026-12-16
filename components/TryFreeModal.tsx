@@ -87,16 +87,39 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
         }),
       });
 
-      const result = (await res.json()) as { error?: string };
+      const result = (await res.json()) as { error?: string; transactionId?: string };
+      let finalOrderId = result.transactionId || orderId;
+      const { data: { session: activeSession } } = await supabase.auth.getSession();
+
       if (!res.ok) {
         if (result.error === 'TRIAL_ALREADY_CLAIMED') {
-          setIsAlreadyClaimedError(true);
-          setError(
-            'You have already claimed this trial with this email. Sign in to your Buyer Dashboard to re-download it anytime.'
-          );
-          return;
+          if (activeSession?.user?.id) {
+            const { data: existingRows } = await supabase
+              .from('font_history')
+              .select('transaction_id')
+              .eq('user_id', activeSession.user.id)
+              .eq('font_id', font.id)
+              .eq('download_type', 'trial')
+              .order('download_date', { ascending: false })
+              .limit(1);
+            const existingTxId = existingRows?.[0]?.transaction_id;
+            if (existingTxId) {
+              finalOrderId = existingTxId;
+            } else {
+              setIsAlreadyClaimedError(true);
+              setError('You have already claimed this trial. Open your Buyer Dashboard to re-download it anytime.');
+              return;
+            }
+          } else {
+            setIsAlreadyClaimedError(true);
+            setError(
+              'You have already claimed this trial with this email. Sign in to your Buyer Dashboard to re-download it anytime.'
+            );
+            return;
+          }
+        } else {
+          throw new Error(result.error || 'Could not unlock trial download. Please try again.');
         }
-        throw new Error(result.error || 'Could not unlock trial download. Please try again.');
       }
 
       if (subscribe) {
@@ -115,8 +138,12 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
       setDownloadingZip(true);
       try {
         const targetFile = trialItem.trialFileUrl || trialItem.name;
-        const dlUrl = `/api/download-zip?file=${encodeURIComponent(targetFile)}&order=${encodeURIComponent(orderId)}&type=trial&email=${encodeURIComponent(cleanedEmail)}`;
-        const dlRes = await fetch(dlUrl, { signal: controller.signal });
+        const dlUrl = `/api/download-zip?file=${encodeURIComponent(targetFile)}&order=${encodeURIComponent(finalOrderId)}&type=trial&email=${encodeURIComponent(cleanedEmail)}`;
+        const dlHeaders: Record<string, string> = {};
+        if (activeSession?.access_token) {
+          dlHeaders['Authorization'] = `Bearer ${activeSession.access_token}`;
+        }
+        const dlRes = await fetch(dlUrl, { signal: controller.signal, headers: dlHeaders });
         if (dlRes.ok) {
           const blob = await dlRes.blob();
           const urlBlob = window.URL.createObjectURL(blob);
@@ -141,7 +168,7 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
       navigate('/checkout', {
         state: {
           trialSuccess: {
-            orderId,
+            orderId: finalOrderId,
             email: cleanedEmail,
             name: cleanedName,
             items: [trialItem],
