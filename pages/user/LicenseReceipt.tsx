@@ -65,7 +65,7 @@ const LicenseReceipt = () => {
       charSet: 'The Demo version is a trial asset and contains a limited glyph set.',
       restrictions: 'Commercial utilization, business promotion, or revenue-generating activities are strictly prohibited.'
     },
-    desktop: 'DESKTOP / PRINT: Install on workstations to create static visual content (PNG, JPG, PDF) for digital and print media.',
+    desktop: 'PRINT & MERCH LICENSE: Commercial print production, packaging, posters, stationery, and physical merchandise within the licensed copy/unit volume.',
     web: 'WEB LICENSE: Embed font software on websites using @font-face (WOFF/WOFF2) within the licensed monthly pageview tier.',
     social: 'SOCIAL MEDIA LICENSE: Use the font in organic and paid social media posts, thumbnails, stories, and video graphics within the licensed follower tier.',
     logo_branding: 'LOGO & BRANDING: Utilize the font as a core element of a visual identity system (Logos, Wordmarks).',
@@ -77,7 +77,7 @@ const LicenseReceipt = () => {
   };
 
   const MASTER_TIER_LABELS: any = {
-    desktop: { solo: '1 WORKSTATION', ws3: 'UP TO 3 WORKSTATIONS', ws10: 'UP TO 10 WORKSTATIONS', team: 'UP TO 30 WORKSTATIONS', studio: 'UP TO 100 WORKSTATIONS', enterprise: 'UNLIMITED WORKSTATIONS' },
+    desktop: { solo: 'UP TO 1,000 COPIES / UNITS', ws3: 'UP TO 10,000 COPIES / UNITS', ws10: 'UP TO 50,000 COPIES / UNITS', team: 'UP TO 250,000 COPIES / UNITS', studio: 'UP TO 1M COPIES / UNITS', enterprise: 'UNLIMITED PRINT & MERCH' },
     web: { small_10k: 'UP TO 10K PAGEVIEWS/MO', small_50k: 'UP TO 50K PAGEVIEWS/MO', medium_250k: 'UP TO 250K PAGEVIEWS/MO', medium_500k: 'UP TO 500K PAGEVIEWS/MO', large_2m: 'UP TO 2M PAGEVIEWS/MO', enterprise_unlimited: 'UNLIMITED PAGEVIEWS' },
     social_web: { small_50k: '50K VIEWS', medium_500k: '500K VIEWS', large_5m: '2M VIEWS', enterprise_unlimited: 'UNLIMITED VIEWS' },
     social: { soc_10k: 'UP TO 10K FOLLOWERS', soc_50k: 'UP TO 50K FOLLOWERS', soc_250k: 'UP TO 250K FOLLOWERS', soc_1m: 'UP TO 1M FOLLOWERS', soc_5m: 'UP TO 5M FOLLOWERS', soc_10m: 'UP TO 10M FOLLOWERS', soc_50m: 'UP TO 50M FOLLOWERS', soc_unlimited: 'UNLIMITED FOLLOWERS' },
@@ -171,6 +171,8 @@ const LicenseReceipt = () => {
                         {item.metadata?.is_single_style && item.metadata?.selected_style_label
                           ? `Scope: Single Style (${item.metadata.selected_style_label})`
                           : 'Scope: Full Family'}
+                        {' · '}
+                        Devices: {(item.tier === 'CORPORATE' || item.metadata?.is_corporate) ? 'Unlimited' : (item.metadata?.device_label || '1 Device (Included)')}
                       </p>
                     )}
                   </div>

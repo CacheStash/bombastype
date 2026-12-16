@@ -22,17 +22,26 @@ interface LicenseRowDef {
   scales: ScaleOption[];
 }
 
-export const LICENSE_ROWS: LicenseRowDef[] = [
+export const DEVICE_TIERS: ScaleOption[] = [
+  { key: 'dev_1', label: '1 Device (Included)', multiplier: 0 },
+  { key: 'dev_3', label: 'Up to 3 Devices', multiplier: 1.5 },
+  { key: 'dev_10', label: 'Up to 10 Devices', multiplier: 4 },
+  { key: 'dev_30', label: 'Up to 30 Devices', multiplier: 8 },
+  { key: 'dev_100', label: 'Up to 100 Devices', multiplier: 14 },
+  { key: 'dev_unlimited', label: 'Unlimited Devices', multiplier: 22 },
+];
+
+const LICENSE_ROWS: LicenseRowDef[] = [
   {
     id: 'desktop',
-    label: 'Print / Desktop License',
+    label: 'Print & Merch License',
     scales: [
-      { key: 'solo', label: '1 workstation', multiplier: 1 },
-      { key: 'ws3', label: 'Up to 3 workstations', multiplier: 2.5 },
-      { key: 'ws10', label: 'Up to 10 workstations', multiplier: 5 },
-      { key: 'team', label: 'Up to 30 workstations', multiplier: 9 },
-      { key: 'studio', label: 'Up to 100 workstations', multiplier: 15 },
-      { key: 'enterprise', label: 'Unlimited workstations', multiplier: 24 },
+      { key: 'solo', label: 'Up to 1,000 copies / units', multiplier: 1 },
+      { key: 'ws3', label: 'Up to 10,000 copies / units', multiplier: 2.5 },
+      { key: 'ws10', label: 'Up to 50,000 copies / units', multiplier: 5 },
+      { key: 'team', label: 'Up to 250,000 copies / units', multiplier: 9 },
+      { key: 'studio', label: 'Up to 1M copies / units', multiplier: 15 },
+      { key: 'enterprise', label: 'Unlimited Print & Merch', multiplier: 24 },
     ],
   },
   {
@@ -148,6 +157,8 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
 
   // Step 1: Full Family vs Individual Style
   const [selectedPackage, setSelectedPackage] = useState<string>('full_family');
+  // Step 2: Installation Devices (PC / Mac) — 1 Device included in every commercial license
+  const [selectedDeviceTier, setSelectedDeviceTier] = useState<string>('dev_1');
   const [isCorporate, setIsCorporate] = useState(false);
   const [licensedTo, setLicensedTo] = useState('');
   const [addedFeedback, setAddedFeedback] = useState(false);
@@ -180,11 +191,18 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
     ? computeSingleStyleBase(fullFamilyBase, selectedPackage, font.name, fontFiles, font)
     : fullFamilyBase;
 
+  const activeDeviceOption = useMemo(
+    () => DEVICE_TIERS.find((d) => d.key === selectedDeviceTier) || DEVICE_TIERS[0],
+    [selectedDeviceTier]
+  );
+  const deviceAddonPrice = isCorporate ? 0 : Math.round(effectiveBase * activeDeviceOption.multiplier);
+
   const coverageBreakdown = useMemo(() => {
     if (isCorporate) {
       return {
         allowed: [
-          'Unlimited desktop seats, print, packaging & commercial graphics',
+          'Install on Unlimited Devices (PC / Mac — OTF / TTF)',
+          'Unlimited commercial print, packaging, merchandise & static graphics',
           'Brand logos, wordmarks & trademarked identity systems',
           'Unlimited web (@font-face), social/video channels, apps, games & global broadcast',
         ],
@@ -193,10 +211,14 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
     }
     const allowed: string[] = [];
     const notAllowed: string[] = [];
+    const hasAnyUsage = Object.values(selectedScales).some(Boolean);
+    if (hasAnyUsage) {
+      allowed.push(`Install on ${activeDeviceOption.label.replace(' (Included)', '')} (PC / Mac — OTF / TTF)`);
+    }
     if (selectedScales.desktop) {
-      allowed.push('Desktop installation, print, packaging & commercial graphics');
+      allowed.push('Commercial print, packaging, posters & merchandise production');
     } else {
-      notAllowed.push('Desktop installation & print/packaging (add Print / Desktop)');
+      notAllowed.push('Commercial print runs, packaging & merchandise (add Print & Merch)');
     }
     if (selectedScales.web || selectedScales.social) {
       allowed.push('Website embedding & commercial social/video content');
@@ -219,7 +241,7 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
       notAllowed.push('TV & broadcast advertising (add Broadcast)');
     }
     return { allowed, notAllowed };
-  }, [isCorporate, selectedScales]);
+  }, [isCorporate, selectedScales, activeDeviceOption]);
 
   const getRowPrice = (row: LicenseRowDef, scaleKey: string): number => {
     const opt = row.scales.find((s) => s.key === scaleKey);
@@ -260,15 +282,19 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
         if (p >= 250) qualifying++;
       }
     });
+    if (count > 0 && deviceAddonPrice > 0) {
+      sum += deviceAddonPrice;
+    }
     const bundleRate = qualifying === 3 ? 0.15 : qualifying === 4 ? 0.2 : qualifying >= 5 ? 0.25 : 0;
     const afterBundle = sum * (1 - bundleRate);
-    const finalVal = activeDiscount > 0 ? afterBundle * (1 - activeDiscount / 100) : afterBundle;
+    const cappedPreDiscount = Math.min(afterBundle, corporateBase);
+    const finalVal = activeDiscount > 0 ? cappedPreDiscount * (1 - activeDiscount / 100) : cappedPreDiscount;
     return {
       subtotal: Math.round(finalVal),
       bundleSavings: Math.round(sum - afterBundle),
       activeCount: count,
     };
-  }, [isCorporate, selectedScales, effectiveBase, corporateBase, activeDiscount]);
+  }, [isCorporate, selectedScales, effectiveBase, corporateBase, activeDiscount, deviceAddonPrice]);
 
   const handleCommit = (goToCheckout: boolean) => {
     if (!isCorporate && activeCount === 0) return;
@@ -313,13 +339,15 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
       font_files: chosenFiles.length > 0 ? chosenFiles : fontFiles,
       trialFileUrl: font.trial_file_url || '',
       metadata: {
-        mpv: usageSummaryParts.join(' · '),
+        mpv: (isCorporate ? usageSummaryParts : [`Devices: ${activeDeviceOption.label.replace(' (Included)', '')}`, ...usageSummaryParts]).join(' · '),
         ...(licensedTo.trim() ? { licensed_to: licensedTo.trim() } : {}),
         package_label: packageLabel,
         is_single_style: isSingleStyle,
         selected_style_file: isSingleStyle ? selectedPackage : null,
         selected_style_label: isSingleStyle ? cleanStyleLabel(selectedPackage, font.name) : null,
         is_corporate: isCorporate,
+        device_tier: isCorporate ? 'dev_unlimited' : selectedDeviceTier,
+        device_label: isCorporate ? 'Unlimited Devices' : activeDeviceOption.label,
         selected_scales: isCorporate ? null : selectedScales,
       } as any,
     });
@@ -402,11 +430,67 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
               </div>
             </div>
 
-            {/* STEP 2: USAGE LICENSES */}
+            {/* STEP 2: INSTALLATION DEVICES (PC / MAC) */}
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-sans text-[10px] font-bold uppercase tracking-[0.22em] text-vintage-ink/60">
-                  02 · Choose License Types &amp; Scale
+                  02 · Installation Devices (PC / Mac)
+                </span>
+                <span className="font-mono text-[10px] text-vintage-ink/55">
+                  1 device included with every commercial license
+                </span>
+              </div>
+
+              <div className="border border-vintage-ink/20 bg-white p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+                <div className="sm:w-[235px] shrink-0">
+                  <span className="text-sm font-serif font-semibold text-vintage-ink block leading-tight">
+                    Workstations / Devices
+                  </span>
+                  <span className="font-sans text-[10px] text-vintage-ink/55">
+                    Computers allowed to install OTF/TTF
+                  </span>
+                </div>
+                <div className="flex-1 min-w-0 relative">
+                  <select
+                    aria-label="Installation devices"
+                    value={isCorporate ? 'dev_unlimited' : selectedDeviceTier}
+                    onChange={(e) => {
+                      setIsCorporate(false);
+                      setSelectedDeviceTier(e.target.value);
+                    }}
+                    className="w-full h-10 pl-3 pr-9 bg-vintage-paper border border-vintage-ink/20 focus:border-vintage-ink text-xs font-sans text-vintage-ink appearance-none outline-none cursor-pointer"
+                  >
+                    {DEVICE_TIERS.map((d) => {
+                      const addon = Math.round(effectiveBase * d.multiplier);
+                      return (
+                        <option key={d.key} value={d.key}>
+                          {d.label}{addon > 0 ? ` — +$${addon}` : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <ChevronDown
+                    size={14}
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-vintage-ink/50"
+                  />
+                </div>
+                <div className="sm:w-24 text-right font-mono text-sm font-bold shrink-0">
+                  {isCorporate ? (
+                    <span className="text-vintage-accent text-xs uppercase">Unlimited</span>
+                  ) : deviceAddonPrice > 0 ? (
+                    <span className="text-vintage-ink">+${deviceAddonPrice.toLocaleString()}</span>
+                  ) : (
+                    <span className="text-vintage-ink/55 text-xs uppercase">Included</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* STEP 3: USAGE LICENSES */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-sans text-[10px] font-bold uppercase tracking-[0.22em] text-vintage-ink/60">
+                  03 · Choose License Types &amp; Production Scale
                 </span>
                 <span className="font-mono text-[10px] text-vintage-accent">
                   Bundle 3+ tiers (≥ $250 each) for up to 25% off
@@ -418,18 +502,29 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
                   const chosenKey = selectedScales[row.id];
                   const isActive = !isCorporate && Boolean(chosenKey);
                   const rowPrice = isActive && chosenKey ? getRowPrice(row, chosenKey) : 0;
+                  const isFeaturedRow = Boolean(row.badge);
 
                   return (
                     <div
                       key={row.id}
-                      className={`p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 transition-colors ${
-                        isActive ? 'bg-vintage-accent/[0.05]' : 'bg-white hover:bg-vintage-paper/60'
+                      className={`relative overflow-hidden p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 transition-colors ${
+                        isActive
+                          ? 'bg-vintage-accent/[0.08]'
+                          : isFeaturedRow
+                            ? 'bg-vintage-accent/[0.04] hover:bg-vintage-accent/[0.07]'
+                            : 'bg-white hover:bg-vintage-paper/60'
                       }`}
                     >
+                      {isFeaturedRow && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-y-0 left-0 w-[30%] bg-gradient-to-r from-transparent via-vintage-accent/15 to-transparent promo-sheen-parallelogram z-0"
+                        />
+                      )}
                       <button
                         type="button"
                         onClick={() => toggleRow(row)}
-                        className="flex items-center gap-3 text-left sm:w-[235px] shrink-0 cursor-pointer"
+                        className="relative z-10 flex items-center gap-3 text-left sm:w-[235px] shrink-0 cursor-pointer"
                       >
                         <span
                           className={`w-4 h-4 border flex items-center justify-center shrink-0 transition-colors ${
@@ -445,12 +540,8 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
                             {row.label}
                           </span>
                           {row.badge && (
-                            <span className="relative overflow-hidden inline-flex items-center mt-1 font-sans text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 bg-vintage-accent/15 border border-vintage-accent/35 text-vintage-accent">
-                              <span
-                                aria-hidden="true"
-                                className="pointer-events-none absolute inset-y-0 left-0 w-[45%] bg-gradient-to-r from-transparent via-white/55 to-transparent promo-sheen-parallelogram"
-                              />
-                              <span className="relative z-10">{row.badge}</span>
+                            <span className="inline-flex items-center mt-1 font-sans text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 bg-vintage-accent/15 border border-vintage-accent/35 text-vintage-accent">
+                              {row.badge}
                             </span>
                           )}
                         </div>

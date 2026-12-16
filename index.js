@@ -2954,8 +2954,10 @@ ${fontUrls}
               }
               const isCorp = Boolean(item.metadata?.is_corporate) || String(item.tier || '').toUpperCase() === 'CORPORATE' || (Array.isArray(item.usages) && item.usages.includes('ALL-IN-ONE'));
 
+              const SERVER_DEVICE_MULTS = { dev_1: 0, dev_3: 1.5, dev_10: 4, dev_30: 8, dev_100: 14, dev_unlimited: 22 };
+              const corpCap = Math.max(Number(dbFont.license_prices?.corporate_full_suite || 0), fullBase * 90);
               if (isCorp) {
-                expectedServerTotal += Math.max(Number(dbFont.license_prices?.corporate_full_suite || 0), fullBase * 90);
+                expectedServerTotal += corpCap;
               } else if (item.metadata?.selected_scales && typeof item.metadata.selected_scales === 'object') {
                 let rowSum = 0;
                 let qualifying = 0;
@@ -2966,8 +2968,10 @@ ${fontUrls}
                   rowSum += rowPrice;
                   if (rowPrice >= 250) qualifying++;
                 }
+                const devMult = SERVER_DEVICE_MULTS[item.metadata?.device_tier] || 0;
+                if (rowSum > 0 && devMult > 0) rowSum += Math.round(effBase * devMult);
                 const bundleRate = qualifying === 3 ? 0.15 : qualifying === 4 ? 0.2 : qualifying >= 5 ? 0.25 : 0;
-                expectedServerTotal += Math.round(rowSum * (1 - bundleRate));
+                expectedServerTotal += Math.min(Math.round(rowSum * (1 - bundleRate)), corpCap);
               } else {
                 expectedServerTotal += effBase;
               }
@@ -6085,12 +6089,12 @@ ${fontUrls}
        // 3. MASTER TIER MAPPING (Sinkronisasi Frontend InlineLicenseConfigurator.tsx)
         const MASTER_TIER_LABELS = {
           desktop: {
-            solo: '1 WORKSTATION',
-            ws3: 'UP TO 3 WORKSTATIONS',
-            ws10: 'UP TO 10 WORKSTATIONS',
-            team: 'UP TO 30 WORKSTATIONS',
-            studio: 'UP TO 100 WORKSTATIONS',
-            enterprise: 'UNLIMITED WORKSTATIONS'
+            solo: 'UP TO 1,000 COPIES / UNITS',
+            ws3: 'UP TO 10,000 COPIES / UNITS',
+            ws10: 'UP TO 50,000 COPIES / UNITS',
+            team: 'UP TO 250,000 COPIES / UNITS',
+            studio: 'UP TO 1M COPIES / UNITS',
+            enterprise: 'UNLIMITED PRINT & MERCH'
           },
           web: {
             small_10k: 'UP TO 10K PAGEVIEWS/MO',
@@ -6162,7 +6166,7 @@ ${fontUrls}
             charSet: "The Demo version is a trial asset and contains a limited glyph set.",
             restrictions: "Commercial utilization, business promotion, or revenue-generating activities are strictly prohibited."
           },
-          desktop: "DESKTOP / PRINT: Install on workstations to create static visual content (PNG, JPG, PDF) for digital and print media.",
+          desktop: "PRINT & MERCH LICENSE: Commercial print production, packaging, posters, stationery, and physical merchandise within the licensed copy/unit volume.",
           web: "WEB LICENSE: Embed font software on websites using @font-face (WOFF/WOFF2) within the licensed monthly pageview tier.",
           social: "SOCIAL MEDIA LICENSE: Use the font in organic and paid social media posts, thumbnails, stories, and video graphics within the licensed follower tier.",
           social_web: "DIGITAL MEDIA (SOCIAL/WEB): Specifically for digital platforms, including website embedding and social media advertising.",
@@ -6187,9 +6191,23 @@ ${fontUrls}
         licenseBody += `LICENSEE NAME  : ${buyerName}\n`;
         licenseBody += `ADDRESS        : ${buyerAddress}\n`;
         licenseBody += `ISSUE DATE     : ${issueDate}\n`;
+        const DEVICE_TIER_LABELS = {
+          dev_1: '1 DEVICE (PC / MAC — INCLUDED)',
+          dev_3: 'UP TO 3 DEVICES (PC / MAC)',
+          dev_10: 'UP TO 10 DEVICES (PC / MAC)',
+          dev_30: 'UP TO 30 DEVICES (PC / MAC)',
+          dev_100: 'UP TO 100 DEVICES (PC / MAC)',
+          dev_unlimited: 'UNLIMITED DEVICES (PC / MAC)'
+        };
         const displayFontName = txData.actual_name || cleanFontName.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
         licenseBody += `ASSET NAME     : ${displayFontName}\n`;
         licenseBody += `PACKAGE SCOPE  : ${isTrial ? 'Demo / Personal Trial' : (isSingleStyleOrder ? `Single Style (${selectedStyleLabel})` : 'Full Family')}\n`;
+        const resolvedDeviceLabel = isTrial
+          ? '1 PERSONAL DEVICE (NON-COMMERCIAL)'
+          : (txData.tier === 'CORPORATE' || txData.metadata?.is_corporate)
+            ? DEVICE_TIER_LABELS.dev_unlimited
+            : (DEVICE_TIER_LABELS[txData.metadata?.device_tier] || txData.metadata?.device_label || DEVICE_TIER_LABELS.dev_1);
+        licenseBody += `DEVICES        : ${resolvedDeviceLabel}\n`;
         const selectedScalesMap = (txData.metadata?.selected_scales && typeof txData.metadata.selected_scales === 'object') ? txData.metadata.selected_scales : {};
         const tierSummaryParts = isTrial
           ? ['DEMO - PERSONAL USE ONLY']

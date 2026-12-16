@@ -165,9 +165,9 @@ const License: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 font-sans">
             {[
               {
-                scenario: 'Print, packaging, posters & client artwork',
-                tier: 'Desktop / Print',
-                note: 'Covers commercial print, merchandise & static graphics. Does not include client logos or websites.',
+                scenario: 'Print, packaging, posters & physical merchandise',
+                tier: 'Print & Merch License',
+                note: 'Scaled by production volume (1k to Unlimited copies). 1 PC/Mac device installation is included with every commercial license.',
               },
               {
                 scenario: 'Company logo, wordmark or brand identity',
@@ -181,8 +181,8 @@ const License: React.FC = () => {
               },
               {
                 scenario: 'Small business needing logo + print + website',
-                tier: 'Small Brand Preset',
-                note: 'Combines Desktop, Logo & Branding, and Web/Social in one streamlined commercial package.',
+                tier: 'Multi-Tier Bundle (15%–25% Off)',
+                note: 'Combine Print & Merch, Logo & Branding, and Web/Social freely — 1 Device included, or add team devices in Step 02.',
               },
               {
                 scenario: 'Mobile apps, games, SaaS servers & TV/film ads',
@@ -258,9 +258,9 @@ const License: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 font-sans">
             {[
               {
-                scenario: 'Print, packaging, posters & client artwork',
-                tier: 'Desktop / Print',
-                note: 'Covers commercial print, merchandise & static graphics. Does not include client logos or websites.',
+                scenario: 'Print, packaging, posters & physical merchandise',
+                tier: 'Print & Merch License',
+                note: 'Scaled by production volume (1k to Unlimited copies). 1 PC/Mac device installation is included with every commercial license.',
               },
               {
                 scenario: 'Company logo, wordmark or brand identity',
@@ -274,8 +274,8 @@ const License: React.FC = () => {
               },
               {
                 scenario: 'Small business needing logo + print + website',
-                tier: 'Small Brand Preset',
-                note: 'Combines Desktop, Logo & Branding, and Web/Social in one streamlined commercial package.',
+                tier: 'Multi-Tier Bundle (15%–25% Off)',
+                note: 'Combine Print & Merch, Logo & Branding, and Web/Social freely — 1 Device included, or add team devices in Step 02.',
               },
               {
                 scenario: 'Mobile apps, games, SaaS servers & TV/film ads',
