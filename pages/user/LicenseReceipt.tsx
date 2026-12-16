@@ -77,6 +77,7 @@ const LicenseReceipt = () => {
   const MASTER_TIER_LABELS: any = {
     desktop: { solo: '1 USER ONLY', team: 'UP TO 30 USER', studio: 'UP TO 100 USER', enterprise: 'UNLIMITED USER' },
     social_web: { small_50k: '50K VIEWS', medium_500k: '500K VIEWS', large_5m: '2M VIEWS', enterprise_unlimited: 'UNLIMITED VIEWS' },
+    social: { soc_10k: 'UP TO 10K FOLLOWERS', soc_50k: 'UP TO 50K FOLLOWERS', soc_250k: 'UP TO 250K FOLLOWERS', soc_1m: 'UP TO 1M FOLLOWERS', soc_5m: 'UP TO 5M FOLLOWERS', soc_10m: 'UP TO 10M FOLLOWERS', soc_50m: 'UP TO 50M FOLLOWERS', soc_unlimited: 'UNLIMITED FOLLOWERS' },
     logo_branding: { personal: 'PERSONAL BRANDING', solo: '1-10 EMPLOYEES', team: '11-50 EMPLOYEES', studio: '51-250 EMPLOYEES', enterprise: '251+ EMPLOYEES' },
     app: { solo: '1 TITLE', team: 'UP TO 10 TITLES', studio: 'UP TO 50 TITLES', enterprise: 'UNLIMITED TITLES' },
     server: { solo: 'SINGLE', studio: 'UP TO 50 SERVERS', enterprise: 'UNLIMITED' },

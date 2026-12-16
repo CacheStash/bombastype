@@ -55,7 +55,10 @@ export const LICENSE_ROWS: LicenseRowDef[] = [
       { key: 'soc_50k', label: 'Up to 50k Followers', multiplier: 3 },
       { key: 'soc_250k', label: 'Up to 250k Followers', multiplier: 6 },
       { key: 'soc_1m', label: 'Up to 1M Followers', multiplier: 11 },
-      { key: 'soc_unlimited', label: 'Unlimited Followers', multiplier: 20 },
+      { key: 'soc_5m', label: 'Up to 5M Followers', multiplier: 16 },
+      { key: 'soc_10m', label: 'Up to 10M Followers', multiplier: 22 },
+      { key: 'soc_50m', label: 'Up to 50M Followers', multiplier: 32 },
+      { key: 'soc_unlimited', label: 'Unlimited Followers', multiplier: 45 },
     ],
   },
   {
