@@ -1,5 +1,5 @@
 import React, { useState, useReducer, useEffect } from 'react';
-import { Plus, Loader2, Eye, EyeOff, ChevronUp, ChevronDown, Trash2 } from 'lucide-react';
+import { Plus, Loader2, Eye, EyeOff, ChevronUp, ChevronDown, Trash2, GripVertical } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { uploadMachineReducer, initialUploadMachineState } from '../../lib/machines/uploadMachine';
 import { loadProtectedFontFace, appendMetricProjectionParam, projectGlyphChar } from '../../utils/secureFontLoader';
@@ -213,6 +213,7 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
   const [previewSampleText, setPreviewSampleText] = useState<string>(initialData?.name || 'Briswood');
   const [previewFontsReady, setPreviewFontsReady] = useState<Record<number, boolean>>({});
   const [draggedImgIndex, setDraggedImgIndex] = useState<number | null>(null);
+  const [draggedStackIndex, setDraggedStackIndex] = useState<number | null>(null);
 
   // Load existing font files untuk live stacking preview di Admin (sinkron 1:1 dengan TypeTester)
   useEffect(() => {
@@ -819,8 +820,36 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
                 {defaultLayerStack.map((layer, idx) => (
                   <div
                     key={`layer-cfg-${idx}`}
-                    className="flex flex-wrap items-center gap-3 p-3 border border-vintage-ink/15 bg-vintage-paper/40"
+                    draggable
+                    onDragStart={() => setDraggedStackIndex(idx)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (draggedStackIndex === null || draggedStackIndex === idx) return;
+                      setDefaultLayerStack((prev) => {
+                        const copy = [...prev];
+                        const [moved] = copy.splice(draggedStackIndex, 1);
+                        copy.splice(idx, 0, moved);
+                        return copy;
+                      });
+                      setDraggedStackIndex(idx);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDraggedStackIndex(null);
+                    }}
+                    onDragEnd={() => setDraggedStackIndex(null)}
+                    className={`flex flex-wrap items-center gap-3 p-3 border transition-colors ${
+                      draggedStackIndex === idx
+                        ? 'border-vintage-accent bg-vintage-accent/10 opacity-80'
+                        : 'border-vintage-ink/15 bg-vintage-paper/40'
+                    }`}
                   >
+                    <span
+                      className="text-vintage-ink/45 hover:text-vintage-ink cursor-grab active:cursor-grabbing shrink-0"
+                      title="Drag to reorder layer"
+                    >
+                      <GripVertical size={14} />
+                    </span>
                     <span className="font-mono text-[10px] font-bold text-vintage-ink/50 w-6">#{idx + 1}</span>
                     <div className="flex items-center gap-1">
                       <button
