@@ -2,7 +2,7 @@ import React, { useState, useReducer, useEffect } from 'react';
 import { Plus, Loader2, Eye, EyeOff, ChevronUp, ChevronDown, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { uploadMachineReducer, initialUploadMachineState } from '../../lib/machines/uploadMachine';
-import { loadProtectedFontFace } from '../../utils/secureFontLoader';
+import { loadProtectedFontFace, appendMetricProjectionParam, projectGlyphChar } from '../../utils/secureFontLoader';
 
 interface UploadResponse {
   success: boolean;
@@ -209,14 +209,16 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
   const [previewFontsReady, setPreviewFontsReady] = useState<Record<number, boolean>>({});
   const [draggedImgIndex, setDraggedImgIndex] = useState<number | null>(null);
 
-  // Load existing font files untuk live stacking preview di Admin
+  // Load existing font files untuk live stacking preview di Admin (sinkron 1:1 dengan TypeTester)
   useEffect(() => {
     if (!isLayered || existingFontFiles.length < 2) return;
     let cancelled = false;
     existingFontFiles.forEach((rawFile, idx) => {
       const fam = `BTAdminStackPrev_${idx}`;
-      const cleanFile = String(rawFile).split('/').pop() || rawFile;
-      const url = `/api/font/${encodeURIComponent(cleanFile)}`;
+      const baseUrl = rawFile.startsWith('http') || rawFile.startsWith('/')
+        ? rawFile
+        : `/api/fonts/${rawFile}`;
+      const url = appendMetricProjectionParam(baseUrl, rawFile);
       loadProtectedFontFace(fam, url)
         .then(() => {
           if (!cancelled) setPreviewFontsReady((prev) => ({ ...prev, [idx]: true }));
@@ -771,6 +773,11 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
                     const fam = previewFontsReady[layer.fontIndex]
                       ? `'BTAdminStackPrev_${layer.fontIndex}', serif`
                       : 'serif';
+                    const rawText = previewSampleText || fontName || 'Sample';
+                    const layerFile = existingFontFiles[layer.fontIndex] || '';
+                    const projectedText = previewFontsReady[layer.fontIndex] && layerFile
+                      ? Array.from(rawText).map((ch) => projectGlyphChar(ch, layerFile)).join('')
+                      : rawText;
                     return (
                       <div
                         key={`prev-${revIdx}-${layer.fontIndex}`}
@@ -782,7 +789,7 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
                         }}
                         className={isBase ? 'relative select-none text-center' : 'absolute inset-0 flex items-center justify-center pointer-events-none select-none text-center'}
                       >
-                        {previewSampleText || fontName || 'Sample'}
+                        {projectedText}
                       </div>
                     );
                   })}

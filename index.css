@@ -1,9 +1,10 @@
 /* root/index.css */
-@import url('https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=UnifrakturMaguntia&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..600&family=UnifrakturMaguntia&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "EB Garamond", serif;
+  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-display: "Playfair Display", serif;
   --font-blackletter: "UnifrakturMaguntia", cursive;
   --font-script: "Pinyon Script", cursive;
@@ -394,4 +395,18 @@
 
 .promo-sheen-parallelogram {
   animation: promoSheenParallelogram 4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Global legibility floor: upgrade tiny faded serif-italic captions site-wide to crisp readable UI copy */
+.font-serif.italic[class*="text-[9px]"],
+.font-serif.italic[class*="text-[10px]"],
+.font-serif.italic[class*="text-[11px]"],
+.italic.font-serif[class*="text-[9px]"],
+.italic.font-serif[class*="text-[10px]"],
+.italic.font-serif[class*="text-[11px]"] {
+  font-family: var(--font-sans) !important;
+  font-style: normal !important;
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+  opacity: 0.82 !important;
 }
