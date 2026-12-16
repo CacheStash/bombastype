@@ -159,9 +159,18 @@ const LicenseReceipt = () => {
 
             return (
               <div key={item.id} className="space-y-10">
-                <div className="flex justify-between items-end border-b border-vintage-ink pb-4">
-                  <h2 className="text-4xl md:text-5xl font-display leading-none">{item.fonts.name}</h2>
-                  <span className={`text-[9px] font-bold tracking-[0.2em] border border-vintage-ink px-4 py-1 uppercase ${isTrial ? 'bg-vintage-accent text-vintage-paper' : 'bg-vintage-ink text-vintage-paper'}`}>
+                <div className="flex justify-between items-end border-b border-vintage-ink pb-4 gap-4">
+                  <div className="space-y-1">
+                    <h2 className="text-4xl md:text-5xl font-display leading-none">{item.fonts.name}</h2>
+                    {!isTrial && (
+                      <p className="text-[10px] font-bold tracking-[0.2em] uppercase text-vintage-accent">
+                        {item.metadata?.is_single_style && item.metadata?.selected_style_label
+                          ? `Scope: Single Style (${item.metadata.selected_style_label})`
+                          : 'Scope: Full Family'}
+                      </p>
+                    )}
+                  </div>
+                  <span className={`text-[9px] font-bold tracking-[0.2em] border border-vintage-ink px-4 py-1 uppercase shrink-0 ${isTrial ? 'bg-vintage-accent text-vintage-paper' : 'bg-vintage-ink text-vintage-paper'}`}>
                     {isTrial ? 'Trial / Demo' : 'Commercial Release'}
                   </span>
                 </div>

@@ -54,11 +54,11 @@ const MyFontsHistory = () => {
     setLoading(false);
   };
 
-  const handleSecureDownload = async (fileName: string, orderId: string, downloadType: string) => { 
+  const handleSecureDownload = async (fileName: string, orderId: string, downloadType: string, rowId?: string) => { 
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return alert("Session expired. Please login again.");
 
-    dispatchDownload({ type: 'START_DOWNLOAD', target: orderId });
+    dispatchDownload({ type: 'START_DOWNLOAD', target: rowId || orderId });
     try {
       const res = await fetch(`/api/download-zip?file=${encodeURIComponent(fileName)}&order=${orderId}&type=${downloadType}`, {
         headers: {
@@ -169,12 +169,13 @@ const MyFontsHistory = () => {
                           ? item.metadata.selected_style_file
                           : item.fonts?.font_files?.[0]),
                     item.transaction_id,
-                    item.download_type
+                    item.download_type,
+                    item.id
                   )}
-                  disabled={downloadMachine.status === 'preparing' && downloadMachine.activeTarget === item.transaction_id}
+                  disabled={downloadMachine.status === 'preparing' && downloadMachine.activeTarget === item.id}
                   className="vintage-btn btn-reverse w-full py-3.5 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-3 group/btn disabled:opacity-50"
                 >
-                  {downloadMachine.status === 'preparing' && downloadMachine.activeTarget === item.transaction_id ? (
+                  {downloadMachine.status === 'preparing' && downloadMachine.activeTarget === item.id ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
                       PACKAGING...
