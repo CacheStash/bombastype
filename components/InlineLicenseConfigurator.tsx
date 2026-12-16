@@ -645,7 +645,7 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
               <input
                 type="text"
                 value={licensedTo}
-                onChange={(e) => setLicensedTo(e.target.value)}
+                onChange={(e) => setLicensedTo(e.target.value.replace(/(^|\s)([a-z])/g, (_, s, c) => s + c.toUpperCase()))}
                 placeholder="e.g. Acme Creative LLC"
                 className="w-full h-10 px-3 bg-vintage-paper border border-vintage-ink/20 focus:border-vintage-ink text-xs font-serif text-vintage-ink placeholder:text-vintage-ink/40 outline-none"
               />

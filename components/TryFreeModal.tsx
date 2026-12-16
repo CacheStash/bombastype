@@ -188,8 +188,10 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
           await executeTrialClaim(userEmail, userName, true);
           return;
         }
-      } catch (_) {}
-      if (!cancelled) setCheckingMember(false);
+      } catch (_) {
+      } finally {
+        if (!cancelled) setCheckingMember(false);
+      }
     })();
 
     return () => {
@@ -255,7 +257,7 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
             <input
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => setName(e.target.value.replace(/(^|\s)([a-z])/g, (_, s, c) => s + c.toUpperCase()))}
               placeholder="Your name or studio (optional)"
               className="w-full h-10 px-4 bg-vintage-paper border border-vintage-ink/20 focus:border-vintage-ink text-sm font-serif text-vintage-ink placeholder:text-vintage-ink/40 outline-none"
             />
