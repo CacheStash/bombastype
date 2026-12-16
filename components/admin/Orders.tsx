@@ -302,9 +302,10 @@ const Orders = () => {
         return alert("Session expired. Please login again.");
       }
 
-      // Find target font file
+      // Find target font file (prioritize selected_style_file for single-style orders)
       const isTrialOrder = order.download_type === 'trial' || (order.tier || '').toLowerCase().includes('demo');
-      let targetFile = isTrialOrder ? null : order.font_file;
+      const singleStyleFile = !isTrialOrder && order.metadata?.is_single_style ? order.metadata?.selected_style_file : null;
+      let targetFile = isTrialOrder ? null : (singleStyleFile || order.font_file);
       if (!targetFile && order.font_id) {
         const { data: fontRow } = await supabase
           .from('fonts')

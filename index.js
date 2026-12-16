@@ -1365,12 +1365,16 @@ function generateOrderEmailHtml({ buyerEmail, buyerName, orderId, items, templat
     const isTrial = item.price === 0;
     const fontName = item.name || "Commercial Font";
     const licenseTier = item.tier || (isTrial ? "Personal Trial" : "Commercial License");
-    const fileParam = item.file || item.font_files?.[0] || item.trialFileUrl || fontName;
+    const isSingleStyle = !isTrial && Boolean(item.metadata?.is_single_style && item.metadata?.selected_style_file);
+    const styleLabel = isSingleStyle ? (item.metadata?.selected_style_label || item.metadata?.package_label || 'Single Style') : '';
+    const fileParam = isSingleStyle
+      ? item.metadata.selected_style_file
+      : (item.file || item.font_files?.[0] || item.trialFileUrl || fontName);
     const downloadUrl = `${siteUrl}/api/download-zip?file=${encodeURIComponent(fileParam)}&order=${encodeURIComponent(orderId)}&email=${encodeURIComponent(buyerEmail)}`;
 
     itemsHtml += `
       <div style="background-color: #ffffff; border: 1px solid #2c241a; padding: 20px; margin-bottom: 14px;">
-        <div style="font-family: 'Playfair Display', Georgia, serif; font-size: 19px; font-weight: 700; color: #2c241a; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px;">${fontName}</div>
+        <div style="font-family: 'Playfair Display', Georgia, serif; font-size: 19px; font-weight: 700; color: #2c241a; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px;">${fontName}${styleLabel ? ` — ${styleLabel}` : ''}</div>
         <div style="font-size: 12px; color: #6b5c4d; margin-bottom: 16px;">
           LICENSE TIER: <strong style="background-color: #fdf6e3; color: #2c241a; border: 1px solid #2c241a; padding: 3px 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; display: inline-block;">${licenseTier}</strong>
         </div>
@@ -5694,7 +5698,7 @@ ${fontUrls}
           });
           const userData = userRes.ok ? await userRes.json() : null;
           if (userData) {
-            isAdminUser = await isUserAdmin(userData.email, env);
+            isAdminUser = await isUserAdmin(userData.id, env);
             buyerEmail = userData.email;
 
             if (isAdminUser) {
@@ -5910,16 +5914,29 @@ ${fontUrls}
                 );
                 const multiFonts = multiFontRes.ok ? await multiFontRes.json() : [];
                 
-                // Cari font yang paling cocok dengan fontFile (jika multi-item order)
+                // Cari font yang paling cocok dengan fontFile (mendukung multi-item & multi-style dalam 1 order)
                 if (fontFile) {
-                  const found = multiFonts.find(f => 
-                    (f.font_files && f.font_files.some(ff => ff.toLowerCase().includes(fontFile.toLowerCase()))) ||
-                    (f.trial_file_url && f.trial_file_url.toLowerCase().includes(fontFile.toLowerCase())) ||
-                    (f.name && f.name.toLowerCase() === cleanFontName.toLowerCase().replace(/\.[^/.]+$/, ''))
-                  );
-                  if (found) {
-                    targetFont = found;
-                    matchedTx = txRows.find(r => r.font_id === found.id) || matchedTx;
+                  const normReq = fontFile.toLowerCase();
+                  const styleMatchedTx = txRows.find(r => {
+                    const sFile = r?.metadata?.selected_style_file;
+                    if (!sFile) return false;
+                    const sBase = decodeURIComponent(String(sFile)).split('/').pop().toLowerCase();
+                    return String(sFile).toLowerCase() === normReq || sBase === normReq;
+                  });
+                  if (styleMatchedTx) {
+                    matchedTx = styleMatchedTx;
+                    targetFont = multiFonts.find(f => f.id === styleMatchedTx.font_id) || targetFont;
+                  }
+                  if (!targetFont) {
+                    const found = multiFonts.find(f => 
+                      (f.font_files && f.font_files.some(ff => ff.toLowerCase().includes(normReq))) ||
+                      (f.trial_file_url && f.trial_file_url.toLowerCase().includes(normReq)) ||
+                      (f.name && f.name.toLowerCase() === cleanFontName.toLowerCase().replace(/\.[^/.]+$/, ''))
+                    );
+                    if (found) {
+                      targetFont = found;
+                      matchedTx = txRows.find(r => r.font_id === found.id) || matchedTx;
+                    }
                   }
                 }
                 if (!targetFont && multiFonts.length > 0) {
@@ -5977,7 +5994,11 @@ ${fontUrls}
                         fontFile.toLowerCase().includes('demo') ||
                         (targetFont?.trial_file_url && fontFile.toLowerCase() === targetFont.trial_file_url.toLowerCase());
 
-        // 4. SELEKSI FILE: PROTEKSI KETAT ANTI-LEAK FULL VERSION PADA TRIAL
+        // 4. SELEKSI FILE: PROTEKSI KETAT ANTI-LEAK FULL VERSION PADA TRIAL & SINGLE-STYLE
+        const isSingleStyleOrder = !isTrial && Boolean(txData?.metadata?.is_single_style && txData?.metadata?.selected_style_file);
+        const selectedStyleLabel = isSingleStyleOrder
+          ? (txData?.metadata?.selected_style_label || txData?.metadata?.package_label || 'Single Style')
+          : '';
         let fontFilesToFetch = [];
         if (isTrial) {
           // WAJIB & MUTLAK: Trial HANYA boleh mengambil targetFont.trial_file_url!
@@ -5995,8 +6016,17 @@ ${fontUrls}
           }
 
           fontFilesToFetch = [trialFile];
+        } else if (isSingleStyleOrder) {
+          // Pembelian Eceran (Single Style): HANYA kemas 1 file style yang dibeli!
+          const reqStyle = String(txData.metadata.selected_style_file);
+          const reqStyleBase = decodeURIComponent(reqStyle).split('/').pop().toLowerCase();
+          const matchedStyleFile = (targetFont?.font_files || []).find((f) => {
+            const fBase = decodeURIComponent(String(f)).split('/').pop().toLowerCase();
+            return String(f).toLowerCase() === reqStyle.toLowerCase() || fBase === reqStyleBase;
+          });
+          fontFilesToFetch = [matchedStyleFile || reqStyle];
         } else {
-          // Lisensi Komersial Resmi: Ambil seluruh font_files family
+          // Lisensi Komersial Full Family: Ambil seluruh font_files family
           if (targetFont?.font_files && targetFont.font_files.length > 0) {
             fontFilesToFetch = targetFont.font_files;
           } else if (fontFile) {
@@ -6019,8 +6049,11 @@ ${fontUrls}
           .replace(/_+/g, '_')
           .replace(/^_|_$/g, '');
 
-        // Hapus .toLowerCase() agar Case Sensitive (Royal_Grande.zip)
-        const zipName = `BT_${baseName}${isTrial ? '_Trial' : ''}.zip`;
+        const styleSuffix = isSingleStyleOrder
+          ? '_' + selectedStyleLabel.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '')
+          : '';
+        // Hapus .toLowerCase() agar Case Sensitive (Royal_Grande.zip / Royal_Grande_Regular.zip)
+        const zipName = `BT_${baseName}${styleSuffix}${isTrial ? '_Trial' : ''}.zip`;
      
 
        // 3. MASTER TIER MAPPING (Sinkronisasi Frontend CartCard.tsx)
@@ -6081,6 +6114,7 @@ ${fontUrls}
         licenseBody += `ISSUE DATE     : ${issueDate}\n`;
         const displayFontName = txData.actual_name || cleanFontName.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
         licenseBody += `ASSET NAME     : ${displayFontName}\n`;
+        licenseBody += `PACKAGE SCOPE  : ${isTrial ? 'Demo / Personal Trial' : (isSingleStyleOrder ? `Single Style (${selectedStyleLabel})` : 'Full Family')}\n`;
         licenseBody += `------------------------------------------------------------------------\n\n`;
 
         licenseBody += `LICENSED USAGE TERMS:\n\n`;

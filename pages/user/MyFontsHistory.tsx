@@ -40,6 +40,7 @@ const MyFontsHistory = () => {
         transaction_id, 
         download_type,
         download_date,
+        metadata,
         fonts (
           name,
           trial_file_url,
@@ -149,7 +150,11 @@ const MyFontsHistory = () => {
                     ? 'border-vintage-accent text-vintage-accent bg-vintage-accent/10' 
                     : 'border-vintage-ink bg-vintage-ink text-vintage-paper'
                   }`}>
-                    {item.download_type === 'trial' ? 'Demo Version' : 'Commercial License'}
+                    {item.download_type === 'trial'
+                      ? 'Demo Version'
+                      : (item.metadata?.is_single_style && item.metadata?.selected_style_label
+                          ? `Single Style: ${item.metadata.selected_style_label}`
+                          : 'Commercial License')}
                   </div>
                 </div>
               </div>
@@ -158,7 +163,11 @@ const MyFontsHistory = () => {
               <div className="bg-vintage-ink/5 border-t md:border-t-0 md:border-l border-vintage-ink/20 p-6 md:w-80 flex flex-col justify-center gap-3">
                 <button 
                   onClick={() => handleSecureDownload(
-                    item.download_type === 'trial' ? (item.fonts?.trial_file_url || item.fonts?.name) : item.fonts?.font_files?.[0],
+                    item.download_type === 'trial'
+                      ? (item.fonts?.trial_file_url || item.fonts?.name)
+                      : ((item.metadata?.is_single_style && item.metadata?.selected_style_file)
+                          ? item.metadata.selected_style_file
+                          : item.fonts?.font_files?.[0]),
                     item.transaction_id,
                     item.download_type
                   )}
