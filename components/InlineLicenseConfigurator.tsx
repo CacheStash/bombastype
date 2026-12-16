@@ -445,8 +445,12 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
                             {row.label}
                           </span>
                           {row.badge && (
-                            <span className="font-sans text-[9px] font-bold uppercase tracking-widest text-vintage-accent">
-                              {row.badge}
+                            <span className="relative overflow-hidden inline-flex items-center mt-1 font-sans text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 bg-vintage-accent/15 border border-vintage-accent/35 text-vintage-accent">
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-y-0 left-0 w-[45%] bg-gradient-to-r from-transparent via-white/55 to-transparent promo-sheen-parallelogram"
+                              />
+                              <span className="relative z-10">{row.badge}</span>
                             </span>
                           )}
                         </div>

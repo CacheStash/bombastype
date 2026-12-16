@@ -373,3 +373,25 @@
     cursor: not-allowed !important;
   }
 }
+
+@keyframes promoSheenParallelogram {
+  0%, 62% {
+    transform: translateX(-160%) skewX(-24deg);
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  96% {
+    transform: translateX(480%) skewX(-24deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(520%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.promo-sheen-parallelogram {
+  animation: promoSheenParallelogram 4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
