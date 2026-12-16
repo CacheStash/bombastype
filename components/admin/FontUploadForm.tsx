@@ -127,7 +127,7 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
 
   // 3. File & Preview State
   const [fontFiles, setFontFiles] = useState<File[]>([]);
-  const [trialFile, setTrialFile] = useState<File | null>(null);
+  const [trialFiles, setTrialFiles] = useState<File[]>([]);
   const [previewImages, setPreviewImages] = useState<File[]>([]);
 
   const currentTagQuery = tags.split(',').pop()?.trimStart() || '';
@@ -183,7 +183,12 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
 
   const [existingFontFiles, setExistingFontFiles] = useState<string[]>(initialData?.font_files || []);
   const [existingPreviewImages, setExistingPreviewImages] = useState<string[]>(initialData?.preview_images || []);
-  const [existingTrialFile, setExistingTrialFile] = useState<string>(initialData?.trial_file_url || '');
+  const [existingTrialFiles, setExistingTrialFiles] = useState<string[]>(() => {
+    if (Array.isArray(initialData?.metadata?.trial_files) && initialData.metadata.trial_files.length > 0) {
+      return initialData.metadata.trial_files.filter(Boolean);
+    }
+    return initialData?.trial_file_url ? [initialData.trial_file_url] : [];
+  });
 
   // --- DETERMINISTIC STATE MACHINE ---
   const [uploadMachine, dispatchUpload] = useReducer(uploadMachineReducer, initialUploadMachineState);
@@ -324,7 +329,12 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
       setTags(initialData.tags?.join(', ') || '');
       setExistingFontFiles(initialData.font_files || []);
       setExistingPreviewImages(initialData.preview_images || []);
-      setExistingTrialFile(initialData.trial_file_url || '');
+      setExistingTrialFiles(
+        Array.isArray(initialData?.metadata?.trial_files) && initialData.metadata.trial_files.length > 0
+          ? initialData.metadata.trial_files.filter(Boolean)
+          : (initialData.trial_file_url ? [initialData.trial_file_url] : [])
+      );
+      setTrialFiles([]);
       setPrimaryFontIndex(initialData?.metadata?.primary_font_index || 0);
       setIsLayered(initialData?.metadata?.is_layered || false);
       setLayerFontIndices(
@@ -427,11 +437,12 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
       const uploadedFontUrls = await uploadToR2(fontFiles);
       const uploadedPreviewUrls = await uploadToR2(previewImages);
 
-      let uploadedTrialUrl = existingTrialFile;
-      if (trialFile) {
-        const trialResult = await uploadToR2([trialFile]);
-        uploadedTrialUrl = trialResult[0];
+      let uploadedTrialUrls: string[] = [];
+      if (trialFiles.length > 0) {
+        uploadedTrialUrls = await uploadToR2(trialFiles);
       }
+      const mergedTrialFiles = [...existingTrialFiles, ...uploadedTrialUrls];
+      const uploadedTrialUrl = mergedTrialFiles[0] || '';
 
      const totalFontCount = existingFontFiles.length + uploadedFontUrls.length;
 
@@ -446,9 +457,10 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
         font_files: [...existingFontFiles, ...uploadedFontUrls],
         preview_images: [...existingPreviewImages, ...uploadedPreviewUrls],
         trial_file_url: uploadedTrialUrl,
-        has_trial: uploadedTrialUrl !== '',
+        has_trial: mergedTrialFiles.length > 0,
         metadata: {
           ...initialData?.metadata,
+          trial_files: mergedTrialFiles,
           primary_font_index: primaryFontIndex < totalFontCount ? primaryFontIndex : 0,
           is_layered: isLayered,
           layer_font_indices: isLayered 
@@ -996,44 +1008,56 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
         </div>
       </div>
 
-      {/* TRIAL FILE */}
+      {/* TRIAL FILES (MULTIPLE SUPPORT) */}
       <div className="space-y-2">
-        <label className="block font-bold text-xs uppercase tracking-wider text-gray-500">
-          Trial / Demo Version (.zip / .ttf)
+        <label className="block font-bold text-xs uppercase tracking-wider text-vintage-ink/70">
+          Trial / Demo Files (.otf, .ttf, .woff2, .zip — Multiple Supported)
         </label>
-        <div className="border-2 border-black p-4 bg-yellow-50/50 relative">
+        <div className="border border-vintage-ink/20 p-4 bg-vintage-paper/60 relative space-y-3">
           <input 
             type="file" 
-            accept=".zip,.ttf,.otf"
-            onChange={(e) => setTrialFile(e.target.files?.[0] || null)}
-            className="w-full text-[10px] font-mono cursor-pointer"
+            multiple
+            accept=".zip,.ttf,.otf,.woff2"
+            onChange={(e) => {
+              const picked = Array.from(e.target.files || []);
+              if (picked.length > 0) setTrialFiles((prev) => [...prev, ...picked]);
+              e.target.value = '';
+            }}
+            className="w-full text-xs font-mono text-vintage-ink cursor-pointer"
           />
-          {(existingTrialFile || trialFile) && (
-            <div className="flex justify-between items-center mt-2">
-              <p className="text-[9px] font-bold uppercase text-black">
-                STATUS: {trialFile ? `NEW: ${trialFile.name}` : `EXISTING: ${existingTrialFile}`}
-              </p>
-              {trialFile && (
-                <button 
-                  type="button" 
-                  onClick={() => setTrialFile(null)}
-                  className="text-red-500 font-bold text-[10px] hover:underline"
-                >
-                  CANCEL NEW ×
-                </button>
-              )}
-              {existingTrialFile && !trialFile && (
-                <button 
-                  type="button" 
-                  onClick={async () => {
-                    await deleteFromR2(existingTrialFile);
-                    setExistingTrialFile('');
-                  }}
-                  className="text-red-500 font-bold text-[10px] hover:underline"
-                >
-                  REMOVE EXISTING ×
-                </button>
-              )}
+          {(existingTrialFiles.length > 0 || trialFiles.length > 0) && (
+            <div className="space-y-1.5 pt-2 border-t border-vintage-ink/15">
+              {existingTrialFiles.map((file, idx) => (
+                <div key={`ex-trial-${idx}`} className="flex justify-between items-center gap-2 text-xs font-mono">
+                  <span className="truncate text-vintage-ink">
+                    EXISTING [{idx + 1}]: {String(file).split('/').pop()}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await deleteFromR2(file);
+                      setExistingTrialFiles((prev) => prev.filter((_, i) => i !== idx));
+                    }}
+                    className="text-red-700 font-bold hover:underline shrink-0 cursor-pointer"
+                  >
+                    REMOVE ×
+                  </button>
+                </div>
+              ))}
+              {trialFiles.map((file, idx) => (
+                <div key={`new-trial-${idx}`} className="flex justify-between items-center gap-2 text-xs font-mono">
+                  <span className="truncate text-vintage-accent font-semibold">
+                    NEW [{idx + 1}]: {file.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTrialFiles((prev) => prev.filter((_, i) => i !== idx))}
+                    className="text-red-700 font-bold hover:underline shrink-0 cursor-pointer"
+                  >
+                    CANCEL ×
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>

@@ -2932,7 +2932,9 @@ ${fontUrls}
             };
             const LAYER_EFF_RE = /(shadow|extrude|outline|inline|bevel|shade|3d|inner|layer|deco|fill|engraved|drop)/i;
             const VAR_STYLE_RE = /(\bvar\b|\bvariable\b|\bvf\b|-var\b|_var\b)/i;
-            const PRIM_LAYER_RE = /(regular|rough|base|solid)/i;
+            const LIGHT_THIN_RE = /(thin|hairline|extralight|ultralight|light)/i;
+            const MID_WEIGHT_RE = /(medium|semibold|demibold|demi)/i;
+            const HIGH_WEIGHT_RE = /(regular|bold|black|heavy|ultra|book|roman|rough|base|solid|italic)/i;
 
             for (const item of (items.length > 0 ? items : [{ id: itemIds[0], tier, usages, metadata }])) {
               const dbFont = fontMap[String(item.id)];
@@ -2941,12 +2943,15 @@ ${fontUrls}
               const isSingle = Boolean(item.metadata?.is_single_style);
               let effBase = fullBase;
               if (isSingle) {
-                const styleHint = `${item.metadata?.selected_style_file || ''} ${item.metadata?.selected_style_label || item.name || ''}`;
-                const allDbFiles = Array.isArray(dbFont.font_files) ? dbFont.font_files : [];
-                const isLayered = Boolean(dbFont.metadata?.is_layered) || allDbFiles.some(f => LAYER_EFF_RE.test(String(f)));
+                const styleLabelHint = String(item.metadata?.selected_style_label || item.metadata?.selected_style_file || item.name || '');
+                const styleHint = `${item.metadata?.selected_style_file || ''} ${styleLabelHint}`;
                 if (VAR_STYLE_RE.test(styleHint)) {
                   effBase = fullBase;
-                } else if (isLayered && PRIM_LAYER_RE.test(styleHint) && !LAYER_EFF_RE.test(styleHint)) {
+                } else if (LAYER_EFF_RE.test(styleLabelHint) || LIGHT_THIN_RE.test(styleLabelHint)) {
+                  effBase = Math.max(10, Math.round(fullBase * 0.48));
+                } else if (MID_WEIGHT_RE.test(styleLabelHint)) {
+                  effBase = Math.max(11, Math.round(fullBase * 0.62));
+                } else if (HIGH_WEIGHT_RE.test(styleLabelHint)) {
                   effBase = Math.max(12, Math.round(fullBase * 0.74));
                 } else {
                   effBase = Math.max(10, Math.round(fullBase * 0.55));
@@ -5936,7 +5941,7 @@ ${fontUrls}
               
               if (fontIds.length > 0) {
                 const multiFontRes = await fetch(
-                  `${supabaseUrl}/rest/v1/fonts?id=in.(${fontIds.join(',')})&select=id,name,font_files,trial_file_url`,
+                  `${supabaseUrl}/rest/v1/fonts?id=in.(${fontIds.join(',')})&select=id,name,font_files,trial_file_url,metadata`,
                   { headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` } }
                 );
                 const multiFonts = multiFontRes.ok ? await multiFontRes.json() : [];
@@ -6031,21 +6036,25 @@ ${fontUrls}
           : '';
         let fontFilesToFetch = [];
         if (isTrial) {
-          // WAJIB & MUTLAK: Trial HANYA boleh mengambil targetFont.trial_file_url!
+          // WAJIB & MUTLAK: Trial HANYA boleh mengambil targetFont.metadata.trial_files / targetFont.trial_file_url!
           // DILARANG KERAS mengambil targetFont.font_files dalam kondisi apapun!
-          let trialFile = targetFont?.trial_file_url;
-          if (!trialFile && (fontFile.toLowerCase().includes('trial') || fontFile.toLowerCase().includes('demo'))) {
-            trialFile = fontFile;
+          let trialFilesList =
+            Array.isArray(targetFont?.metadata?.trial_files) && targetFont.metadata.trial_files.length > 0
+              ? targetFont.metadata.trial_files.filter(Boolean)
+              : (targetFont?.trial_file_url ? [targetFont.trial_file_url] : []);
+
+          if (trialFilesList.length === 0 && (fontFile.toLowerCase().includes('trial') || fontFile.toLowerCase().includes('demo'))) {
+            trialFilesList = [fontFile];
           }
 
-          if (!trialFile) {
+          if (trialFilesList.length === 0) {
             return new Response(JSON.stringify({
               error: "TRIAL_FILE_NOT_FOUND",
               message: "Dedicated trial font file is not configured for this typeface. Commercial files are protected."
             }), { status: 404, headers: { 'Content-Type': 'application/json' } });
           }
 
-          fontFilesToFetch = [trialFile];
+          fontFilesToFetch = trialFilesList;
         } else if (isSingleStyleOrder) {
           // Pembelian Eceran (Single Style): HANYA kemas 1 file style yang dibeli!
           const reqStyle = String(txData.metadata.selected_style_file);

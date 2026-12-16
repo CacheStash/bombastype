@@ -115,27 +115,30 @@ function cleanStyleLabel(fileName: string, fontName: string): string {
 
 const LAYER_EFFECT_RE = /(shadow|extrude|outline|inline|bevel|shade|3d|inner|layer|deco|fill|engraved|drop)/i;
 const VARIABLE_STYLE_RE = /(\bvar\b|\bvariable\b|\bvf\b|-var\b|_var\b)/i;
-const PRIMARY_LAYER_RE = /(regular|rough|base|solid)/i;
+const LIGHT_THIN_RE = /(thin|hairline|extralight|ultralight|light)/i;
+const MID_WEIGHT_RE = /(medium|semibold|demibold|demi)/i;
+const HIGH_WEIGHT_RE = /(regular|bold|black|heavy|ultra|book|roman|rough|base|solid|italic)/i;
 
 function computeSingleStyleBase(
   fullFamilyBase: number,
   fileName: string,
   fontName: string,
-  allFiles: string[],
-  font?: any
+  _allFiles: string[],
+  _font?: any
 ): number {
   const label = cleanStyleLabel(fileName, fontName);
   const raw = `${fileName} ${label}`;
+  // 1. Variable font IS the full family -> 100%
   if (VARIABLE_STYLE_RE.test(raw)) return fullFamilyBase;
-
-  const isLayeredFont =
-    Boolean(font?.metadata?.is_layered) ||
-    allFiles.some((f) => LAYER_EFFECT_RE.test(f));
-
-  if (isLayeredFont && PRIMARY_LAYER_RE.test(label) && !LAYER_EFFECT_RE.test(label)) {
-    return Math.max(12, Math.round(fullFamilyBase * 0.74));
-  }
-
+  // 2. Layered effect cuts (Shadow, Extrude, Outline, etc.) -> lowest tier (48%)
+  if (LAYER_EFFECT_RE.test(label)) return Math.max(10, Math.round(fullFamilyBase * 0.48));
+  // 3. Light -> Thin weights (lowest weight tier: 48%)
+  if (LIGHT_THIN_RE.test(label)) return Math.max(10, Math.round(fullFamilyBase * 0.48));
+  // 4. Medium -> SemiBold weights (mid weight tier: 62%)
+  if (MID_WEIGHT_RE.test(label)) return Math.max(11, Math.round(fullFamilyBase * 0.62));
+  // 5. Regular -> Bold -> Black / Primary Rough (highest single-style tier: 74%)
+  if (HIGH_WEIGHT_RE.test(label)) return Math.max(12, Math.round(fullFamilyBase * 0.74));
+  // Fallback for other display cuts
   return Math.max(10, Math.round(fullFamilyBase * 0.55));
 }
 
