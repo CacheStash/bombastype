@@ -6082,15 +6082,61 @@ ${fontUrls}
         const zipName = `BT_${baseName}${styleSuffix}${isTrial ? '_Trial' : ''}.zip`;
      
 
-       // 3. MASTER TIER MAPPING (Sinkronisasi Frontend CartCard.tsx)
+       // 3. MASTER TIER MAPPING (Sinkronisasi Frontend InlineLicenseConfigurator.tsx)
         const MASTER_TIER_LABELS = {
-          desktop: { solo: '1 USER ONLY', team: 'UP TO 30 USER', studio: 'UP TO 100 USER', enterprise: 'UNLIMITED USER' },
+          desktop: {
+            solo: '1 WORKSTATION',
+            ws3: 'UP TO 3 WORKSTATIONS',
+            ws10: 'UP TO 10 WORKSTATIONS',
+            team: 'UP TO 30 WORKSTATIONS',
+            studio: 'UP TO 100 WORKSTATIONS',
+            enterprise: 'UNLIMITED WORKSTATIONS'
+          },
+          web: {
+            small_10k: 'UP TO 10K PAGEVIEWS/MO',
+            small_50k: 'UP TO 50K PAGEVIEWS/MO',
+            medium_250k: 'UP TO 250K PAGEVIEWS/MO',
+            medium_500k: 'UP TO 500K PAGEVIEWS/MO',
+            large_2m: 'UP TO 2M PAGEVIEWS/MO',
+            enterprise_unlimited: 'UNLIMITED PAGEVIEWS'
+          },
           social_web: { small_50k: '50K VIEWS', medium_500k: '500K VIEWS', large_5m: '2M VIEWS', enterprise_unlimited: 'UNLIMITED VIEWS' },
-          social: { soc_10k: 'UP TO 10K FOLLOWERS', soc_50k: 'UP TO 50K FOLLOWERS', soc_250k: 'UP TO 250K FOLLOWERS', soc_1m: 'UP TO 1M FOLLOWERS', soc_5m: 'UP TO 5M FOLLOWERS', soc_10m: 'UP TO 10M FOLLOWERS', soc_50m: 'UP TO 50M FOLLOWERS', soc_unlimited: 'UNLIMITED FOLLOWERS' },
-          logo_branding: { personal: 'PERSONAL BRANDING', solo: '1-10 EMPLOYEES', team: '11-50 EMPLOYEES', studio: '51-250 EMPLOYEES', enterprise: '251+ EMPLOYEES' },
-          app: { solo: '1 TITLE', team: 'UP TO 10 TITLES', studio: 'UP TO 50 TITLES', enterprise: 'UNLIMITED TITLES' },
+          social: {
+            soc_10k: 'UP TO 10K FOLLOWERS',
+            soc_50k: 'UP TO 50K FOLLOWERS',
+            soc_250k: 'UP TO 250K FOLLOWERS',
+            soc_1m: 'UP TO 1M FOLLOWERS',
+            soc_5m: 'UP TO 5M FOLLOWERS',
+            soc_10m: 'UP TO 10M FOLLOWERS',
+            soc_50m: 'UP TO 50M FOLLOWERS',
+            soc_unlimited: 'UNLIMITED FOLLOWERS'
+          },
+          logo_branding: {
+            personal: 'PERSONAL / SOLO BRAND',
+            solo: '1-10 EMPLOYEES',
+            team: '11-50 EMPLOYEES',
+            studio: '51-250 EMPLOYEES',
+            enterprise: '251+ EMPLOYEES'
+          },
+          app: {
+            app_10k: 'UP TO 10K ACTIVE USERS/MO',
+            app_50k: 'UP TO 50K ACTIVE USERS/MO',
+            app_250k: 'UP TO 250K ACTIVE USERS/MO',
+            app_1m: 'UP TO 1M ACTIVE USERS/MO',
+            solo: '1 TITLE',
+            team: 'UP TO 10 TITLES',
+            studio: 'UP TO 50 TITLES',
+            enterprise: 'UNLIMITED ACTIVE USERS'
+          },
           server: { solo: 'SINGLE', studio: 'UP TO 50 SERVERS', enterprise: 'UNLIMITED' },
-          broadcast: { solo: 'REGIONAL', studio: 'NATIONAL', enterprise: 'WORLDWIDE' }
+          broadcast: {
+            bc_100k: 'UP TO 100K IMPRESSIONS',
+            bc_1m: 'UP TO 1M IMPRESSIONS',
+            bc_5m: 'UP TO 5M IMPRESSIONS',
+            solo: 'REGIONAL',
+            studio: 'NATIONAL',
+            enterprise: 'WORLDWIDE BROADCAST'
+          }
         };
 
         const rawTier = (txData.tier || 'solo').toLowerCase();
@@ -6117,6 +6163,8 @@ ${fontUrls}
             restrictions: "Commercial utilization, business promotion, or revenue-generating activities are strictly prohibited."
           },
           desktop: "DESKTOP / PRINT: Install on workstations to create static visual content (PNG, JPG, PDF) for digital and print media.",
+          web: "WEB LICENSE: Embed font software on websites using @font-face (WOFF/WOFF2) within the licensed monthly pageview tier.",
+          social: "SOCIAL MEDIA LICENSE: Use the font in organic and paid social media posts, thumbnails, stories, and video graphics within the licensed follower tier.",
           social_web: "DIGITAL MEDIA (SOCIAL/WEB): Specifically for digital platforms, including website embedding and social media advertising.",
           logo_branding: "LOGO & BRANDING: Utilize the font as a core element of a visual identity system (Logos, Wordmarks).",
           app: "APP / GAME / EBOOK: Embed font software into mobile applications, software, games, or electronic publications.",
@@ -6142,6 +6190,17 @@ ${fontUrls}
         const displayFontName = txData.actual_name || cleanFontName.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
         licenseBody += `ASSET NAME     : ${displayFontName}\n`;
         licenseBody += `PACKAGE SCOPE  : ${isTrial ? 'Demo / Personal Trial' : (isSingleStyleOrder ? `Single Style (${selectedStyleLabel})` : 'Full Family')}\n`;
+        const selectedScalesMap = (txData.metadata?.selected_scales && typeof txData.metadata.selected_scales === 'object') ? txData.metadata.selected_scales : {};
+        const tierSummaryParts = isTrial
+          ? ['DEMO - PERSONAL USE ONLY']
+          : (txData.tier === 'CORPORATE' || txData.metadata?.is_corporate)
+            ? ['CORPORATE - UNLIMITED ALL-IN-ONE']
+            : usages.map((u) => {
+                const sKey = String(selectedScalesMap[u] || rawTier || 'solo').toLowerCase();
+                const sLabel = MASTER_TIER_LABELS[u]?.[sKey] || sKey.toUpperCase();
+                return `${u.replace('_', ' & ').toUpperCase()}: ${sLabel}`;
+              });
+        licenseBody += `LICENSE TIERS  : ${tierSummaryParts.join(' | ')}\n`;
         licenseBody += `------------------------------------------------------------------------\n\n`;
 
         licenseBody += `LICENSED USAGE TERMS:\n\n`;
@@ -6152,8 +6211,9 @@ ${fontUrls}
             licenseBody += `CHARACTER SET: ${TEXT_DB.trial.charSet}\n\n`;
             licenseBody += `RESTRICTIONS: ${TEXT_DB.trial.restrictions}\n\n`;
           } else {
-            // FIXED: Masukkan Tier Label (misal: 1 User / Personal) ke dalam baris judul
-            const specificLabel = MASTER_TIER_LABELS[u]?.[rawTier] || rawTier.toUpperCase();
+            // Ambil label tier spesifik per kategori dari metadata.selected_scales (fallback rawTier untuk order lama)
+            const scaleKeyForUsage = String(selectedScalesMap[u] || rawTier || 'solo').toLowerCase();
+            const specificLabel = MASTER_TIER_LABELS[u]?.[scaleKeyForUsage] || scaleKeyForUsage.toUpperCase();
             const title = `${u.replace('_', ' & ').toUpperCase()} LICENSE: ( ${specificLabel} )`;
             licenseBody += `${i + 1}. ${title}\n`;
             licenseBody += `${TEXT_DB[u] || TEXT_DB.desktop}\n\n`;
