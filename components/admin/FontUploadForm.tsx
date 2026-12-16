@@ -1,7 +1,8 @@
-import React, { useState, useReducer } from 'react';
-import { Plus, Loader2 } from 'lucide-react';
+import React, { useState, useReducer, useEffect } from 'react';
+import { Plus, Loader2, Eye, EyeOff, ChevronUp, ChevronDown, Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { uploadMachineReducer, initialUploadMachineState } from '../../lib/machines/uploadMachine';
+import { loadProtectedFontFace } from '../../utils/secureFontLoader';
 
 interface UploadResponse {
   success: boolean;
@@ -195,7 +196,37 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
   const [layerFontIndices, setLayerFontIndices] = useState<number[]>(
     initialData?.metadata?.layer_font_indices || []
   );
+  const [defaultLayerStack, setDefaultLayerStack] = useState<Array<{ fontIndex: number; color: string; visible: boolean }>>(
+    Array.isArray(initialData?.metadata?.layered_config?.layers)
+      ? initialData.metadata.layered_config.layers.map((l: any) => ({
+          fontIndex: typeof l.fontIndex === 'number' ? l.fontIndex : 0,
+          color: l.color || '#2B2621',
+          visible: l.visible !== false,
+        }))
+      : []
+  );
+  const [previewSampleText, setPreviewSampleText] = useState<string>(initialData?.name || 'Briswood');
+  const [previewFontsReady, setPreviewFontsReady] = useState<Record<number, boolean>>({});
   const [draggedImgIndex, setDraggedImgIndex] = useState<number | null>(null);
+
+  // Load existing font files untuk live stacking preview di Admin
+  useEffect(() => {
+    if (!isLayered || existingFontFiles.length < 2) return;
+    let cancelled = false;
+    existingFontFiles.forEach((rawFile, idx) => {
+      const fam = `BTAdminStackPrev_${idx}`;
+      const cleanFile = String(rawFile).split('/').pop() || rawFile;
+      const url = `/api/font/${encodeURIComponent(cleanFile)}`;
+      loadProtectedFontFace(fam, url)
+        .then(() => {
+          if (!cancelled) setPreviewFontsReady((prev) => ({ ...prev, [idx]: true }));
+        })
+        .catch(() => {});
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLayered, existingFontFiles]);
 
   // Drag and drop reordering untuk Preview Images
   const deleteFromR2 = async (fileName: string) => {
@@ -422,7 +453,18 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
             ? (layerFontIndices.length > 0 
                 ? layerFontIndices.filter(idx => idx < totalFontCount)
                 : Array.from({ length: totalFontCount }, (_, i) => i))
-            : []
+            : [],
+          layered_config: isLayered && defaultLayerStack.length > 0
+            ? {
+                layers: defaultLayerStack
+                  .filter((l) => l.fontIndex < totalFontCount)
+                  .map((l) => ({
+                    fontIndex: l.fontIndex,
+                    color: l.color || '#2B2621',
+                    visible: l.visible !== false,
+                  })),
+              }
+            : null,
         }
       };
 
@@ -652,6 +694,192 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
           className="w-5 h-5 accent-vintage-ink cursor-pointer"
         />
       </div>
+
+      {/* DEFAULT LAYERED STACKING & COLOR PRESET (Single Vintage Theme) */}
+      {isLayered && (existingFontFiles.length + fontFiles.length) >= 2 && (() => {
+        const allStyleLabels = [
+          ...existingFontFiles.map((f) => String(f).split('/').pop()?.replace(/^\d+-/, '').replace(/\.[^/.]+$/, '') || String(f)),
+          ...fontFiles.map((f) => f.name.replace(/\.[^/.]+$/, '')),
+        ];
+        const PALETTE_DEFAULTS = ['#2B2621', '#8C4A32', '#396B1D', '#FDF6E4', '#C4A47C', '#5C4033'];
+
+        const addLayerItem = () => {
+          const usedSet = new Set(defaultLayerStack.map((l) => l.fontIndex));
+          let nextIdx = 0;
+          for (let i = 0; i < allStyleLabels.length; i++) {
+            if (!usedSet.has(i)) { nextIdx = i; break; }
+          }
+          setDefaultLayerStack((prev) => [
+            ...prev,
+            {
+              fontIndex: nextIdx,
+              color: PALETTE_DEFAULTS[prev.length % PALETTE_DEFAULTS.length],
+              visible: true,
+            },
+          ]);
+        };
+
+        const moveLayer = (idx: number, dir: -1 | 1) => {
+          const target = idx + dir;
+          if (target < 0 || target >= defaultLayerStack.length) return;
+          setDefaultLayerStack((prev) => {
+            const copy = [...prev];
+            [copy[idx], copy[target]] = [copy[target], copy[idx]];
+            return copy;
+          });
+        };
+
+        return (
+          <div className="p-6 border border-vintage-ink/20 bg-white space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-vintage-ink/15 pb-4">
+              <div>
+                <span className="font-bold text-[11px] uppercase tracking-[0.2em] text-vintage-ink block">
+                  Default Layered Stack &amp; Colors (Top → Bottom)
+                </span>
+                <p className="text-[10px] italic font-serif text-vintage-ink/65 mt-0.5">
+                  Defines the exact default layer order &amp; colorway loaded automatically in TypeTester on Font Detail.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={addLayerItem}
+                className="vintage-btn py-2 px-3.5 text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5"
+              >
+                <Plus size={12} /> Add Layer
+              </button>
+            </div>
+
+            {/* LIVE STACKING PREVIEW (Vintage Cream Canvas) */}
+            {defaultLayerStack.length > 0 && (
+              <div className="border border-vintage-ink/20 bg-[#FDF6E3] p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-vintage-ink/60">
+                    Live Stacking Preview ({defaultLayerStack.filter((l) => l.visible).length} Active Layers)
+                  </span>
+                  <input
+                    type="text"
+                    value={previewSampleText}
+                    onChange={(e) => setPreviewSampleText(e.target.value)}
+                    placeholder="Preview text..."
+                    className="px-2.5 py-1 bg-white border border-vintage-ink/20 text-xs font-serif text-vintage-ink outline-none w-48"
+                  />
+                </div>
+                <div className="relative min-h-[110px] flex items-center justify-center overflow-hidden py-4">
+                  {[...defaultLayerStack].reverse().map((layer, revIdx) => {
+                    if (!layer.visible) return null;
+                    const isBase = revIdx === 0;
+                    const fam = previewFontsReady[layer.fontIndex]
+                      ? `'BTAdminStackPrev_${layer.fontIndex}', serif`
+                      : 'serif';
+                    return (
+                      <div
+                        key={`prev-${revIdx}-${layer.fontIndex}`}
+                        style={{
+                          fontFamily: fam,
+                          color: layer.color,
+                          fontSize: 'clamp(2.25rem, 5vw, 4.25rem)',
+                          lineHeight: 1.15,
+                        }}
+                        className={isBase ? 'relative select-none text-center' : 'absolute inset-0 flex items-center justify-center pointer-events-none select-none text-center'}
+                      >
+                        {previewSampleText || fontName || 'Sample'}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* LAYER STACK LIST */}
+            {defaultLayerStack.length === 0 ? (
+              <p className="text-xs font-serif italic text-vintage-ink/60 py-2">
+                No custom layers configured yet. Click &ldquo;Add Layer&rdquo; to define the default stack &amp; colors.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {defaultLayerStack.map((layer, idx) => (
+                  <div
+                    key={`layer-cfg-${idx}`}
+                    className="flex flex-wrap items-center gap-3 p-3 border border-vintage-ink/15 bg-vintage-paper/40"
+                  >
+                    <span className="font-mono text-[10px] font-bold text-vintage-ink/50 w-6">#{idx + 1}</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => moveLayer(idx, -1)}
+                        disabled={idx === 0}
+                        className="p-1 border border-vintage-ink/20 hover:border-vintage-ink disabled:opacity-30 cursor-pointer"
+                        title="Move Up"
+                      >
+                        <ChevronUp size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveLayer(idx, 1)}
+                        disabled={idx === defaultLayerStack.length - 1}
+                        className="p-1 border border-vintage-ink/20 hover:border-vintage-ink disabled:opacity-30 cursor-pointer"
+                        title="Move Down"
+                      >
+                        <ChevronDown size={12} />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDefaultLayerStack((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, visible: !item.visible } : item))
+                        )
+                      }
+                      className="p-1.5 border border-vintage-ink/20 hover:border-vintage-ink text-vintage-ink cursor-pointer"
+                      title={layer.visible ? 'Hide Layer' : 'Show Layer'}
+                    >
+                      {layer.visible ? <Eye size={13} /> : <EyeOff size={13} className="opacity-40" />}
+                    </button>
+                    <select
+                      value={layer.fontIndex}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setDefaultLayerStack((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, fontIndex: val } : item))
+                        );
+                      }}
+                      className="flex-1 min-w-[160px] h-8 px-2.5 bg-white border border-vintage-ink/20 text-xs font-sans text-vintage-ink outline-none"
+                    >
+                      {allStyleLabels.map((lbl, sIdx) => (
+                        <option key={sIdx} value={sIdx}>
+                          [{sIdx}] {lbl}
+                        </option>
+                      ))}
+                    </select>
+                    <label className="flex items-center gap-2 border border-vintage-ink/20 bg-white px-2 py-1 cursor-pointer">
+                      <input
+                        type="color"
+                        value={layer.color}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setDefaultLayerStack((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, color: val } : item))
+                          );
+                        }}
+                        className="w-5 h-5 border-0 p-0 bg-transparent cursor-pointer"
+                      />
+                      <span className="font-mono text-[10px] uppercase text-vintage-ink">{layer.color}</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setDefaultLayerStack((prev) => prev.filter((_, i) => i !== idx))}
+                      className="p-1.5 border border-red-800/25 text-red-800 hover:bg-red-50 cursor-pointer"
+                      title="Remove Layer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* TYPOGRAPHIC ARTIFACTS / FONT FILES */}
       <div className="space-y-4">

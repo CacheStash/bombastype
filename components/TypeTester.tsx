@@ -118,19 +118,22 @@ const TypeTester: React.FC<TypeTesterProps> = ({
   
   const isLayeredSupported = !!config.metadata?.is_layered && Array.isArray(config.font_files) && config.font_files.length > 1;
   const configAny = config as any;
-  const [isLayeredMode, setIsLayeredMode] = useState<boolean>(() => {
-    return isLayeredSupported && (configAny.isLayered || configAny.metadata?.is_layered_preset_active || false);
-  });
+  const resolveConfiguredLayers = (): FontLayerItem[] => {
+    const presetSource =
+      (Array.isArray(configAny.initialLayers) && configAny.initialLayers.length > 0
+        ? configAny.initialLayers
+        : null) ||
+      (Array.isArray(config.metadata?.layered_config?.layers) && config.metadata.layered_config.layers.length > 0
+        ? config.metadata.layered_config.layers
+        : null);
 
-  // Inisialisasi daftar layer (Membaca preset initialLayers dari Home jika tersedia)
-  const [layers, setLayers] = useState<FontLayerItem[]>(() => {
-    if (configAny.initialLayers && Array.isArray(configAny.initialLayers)) {
-      return configAny.initialLayers.map((l: any, i: number) => ({
+    if (presetSource) {
+      return presetSource.map((l: any, i: number) => ({
         id: `layer-preset-${i}-${Date.now()}`,
         fontIndex: typeof l.fontIndex === 'number' ? l.fontIndex : 0,
         isInverted: false,
         isVisible: l.visible !== false,
-        color: l.color || '#2B2621'
+        color: l.color || '#2B2621',
       }));
     }
 
@@ -140,23 +143,21 @@ const TypeTester: React.FC<TypeTesterProps> = ({
         ? [{ id: 'layer-bottom', fontIndex: (config.metadata?.primary_font_index || 0) === 0 ? 1 : 0, isInverted: false, isVisible: true, color: '#8C4A32' }]
         : [])
     ];
-  });
+  };
 
-  // Sinkronisasi dinamis saat preset config (seperti Briswood di Home) masuk atau berganti font
+  // Auto-default Layered Mode ON untuk semua font layered di BombasType
+  const [isLayeredMode, setIsLayeredMode] = useState<boolean>(() => isLayeredSupported);
+
+  // Inisialisasi daftar layer (prioritas: preset Home -> Admin layered_config DB -> default 2 layer)
+  const [layers, setLayers] = useState<FontLayerItem[]>(() => resolveConfiguredLayers());
+
+  // Sinkronisasi dinamis saat berganti font atau saat preset masuk
   useEffect(() => {
-    if (configAny.isLayered && isLayeredSupported) {
-      setIsLayeredMode(true);
+    setIsLayeredMode(isLayeredSupported);
+    if (isLayeredSupported) {
+      setLayers(resolveConfiguredLayers());
     }
-    if (configAny.initialLayers && Array.isArray(configAny.initialLayers) && configAny.initialLayers.length > 0) {
-      setLayers(configAny.initialLayers.map((l: any, i: number) => ({
-        id: `layer-preset-${i}-${Date.now()}`,
-        fontIndex: typeof l.fontIndex === 'number' ? l.fontIndex : 0,
-        isInverted: false,
-        isVisible: l.visible !== false,
-        color: l.color || '#2B2621'
-      })));
-    }
-  }, [config.name, configAny.isLayered]);
+  }, [config.name, configAny.isLayered, isLayeredSupported]);
 
   const [draggedLayerIdx, setDraggedLayerIdx] = useState<number | null>(null);
   const layerContainerRefs = useRef<Record<string, HTMLDivElement | null>>({});

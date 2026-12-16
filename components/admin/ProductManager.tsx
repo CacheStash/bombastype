@@ -14,6 +14,8 @@ const ProductManager = () => {
   const [loading, setLoading] = useState(true);
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [filterLayered, setFilterLayered] = useState(false);
+  const [filterVariable, setFilterVariable] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const itemsPerPage = 15;
@@ -334,10 +336,19 @@ const ProductManager = () => {
     }
   };
 
-  // --- LOGIC: SEARCH & PAGINATION ---
-  const filteredFonts = fonts.filter(f => 
-    f.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // --- LOGIC: SEARCH, FILTER (LAYERED / VARIABLE) & PAGINATION ---
+  const VAR_FILE_RE = /(\bvar\b|\bvariable\b|\bvf\b|-var\b|_var\b)/i;
+  const filteredFonts = fonts.filter(f => {
+    const matchesSearch = f.name.toLowerCase().includes(searchTerm.toLowerCase());
+    if (!matchesSearch) return false;
+    if (!filterLayered && !filterVariable) return true;
+    const isLayeredFont = Boolean(f.metadata?.is_layered);
+    const isVariableFont =
+      Boolean(f.metadata?.is_variable) ||
+      (Array.isArray(f.tags) && f.tags.some((t: string) => /variable/i.test(String(t)))) ||
+      (Array.isArray(f.font_files) && f.font_files.some((ff: string) => VAR_FILE_RE.test(String(ff))));
+    return (filterLayered && isLayeredFont) || (filterVariable && isVariableFont);
+  });
   
   const totalPages = Math.ceil(filteredFonts.length / itemsPerPage);
   const paginatedFonts = filteredFonts.slice(
@@ -402,6 +413,28 @@ const ProductManager = () => {
             }}
             className="bg-transparent border-b border-vintage-ink px-0 py-2 text-[10px] font-bold text-vintage-ink outline-none focus:border-vintage-accent w-40 sm:w-56 tracking-widest transition-colors placeholder:text-vintage-ink/60"
           />
+
+          {/* FILTER CHECKBOXES: LAYERED & VARIABLE */}
+          <div className="flex items-center gap-3 px-3 py-2 border border-vintage-ink/20 bg-white">
+            <label className="flex items-center gap-1.5 text-[10px] font-sans font-bold uppercase tracking-widest text-vintage-ink cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={filterLayered}
+                onChange={(e) => { setFilterLayered(e.target.checked); setCurrentPage(1); }}
+                className="accent-vintage-ink w-3.5 h-3.5 cursor-pointer"
+              />
+              Layered
+            </label>
+            <label className="flex items-center gap-1.5 text-[10px] font-sans font-bold uppercase tracking-widest text-vintage-ink cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={filterVariable}
+                onChange={(e) => { setFilterVariable(e.target.checked); setCurrentPage(1); }}
+                className="accent-vintage-ink w-3.5 h-3.5 cursor-pointer"
+              />
+              Variable
+            </label>
+          </div>
 
           {/* BATCH PRICE ADJUST TRIGGER BUTTON */}
           <button

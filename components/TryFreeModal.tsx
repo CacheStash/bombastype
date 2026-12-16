@@ -21,12 +21,16 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
   const [name, setName] = useState('');
   const [subscribe, setSubscribe] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [downloadingZip, setDownloadingZip] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isAlreadyClaimedError, setIsAlreadyClaimedError] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     setError(null);
+    setIsAlreadyClaimedError(false);
     setLoading(false);
+    setDownloadingZip(false);
     return () => {
       abortRef.current?.abort();
     };
@@ -52,7 +56,9 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
     abortRef.current = controller;
 
     setLoading(true);
+    setDownloadingZip(false);
     setError(null);
+    setIsAlreadyClaimedError(false);
     try {
       const { validateLegitEmail } = await import('../lib/emailValidator');
       const validation = await validateLegitEmail(cleanedEmail);
@@ -100,9 +106,11 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
       const result = (await res.json()) as { error?: string };
       if (!res.ok) {
         if (result.error === 'TRIAL_ALREADY_CLAIMED') {
-          throw new Error(
+          setIsAlreadyClaimedError(true);
+          setError(
             'You have already claimed this trial with this email. Sign in to your Buyer Dashboard to re-download it anytime.'
           );
+          return;
         }
         throw new Error(result.error || 'Could not unlock trial download. Please try again.');
       }
@@ -117,6 +125,32 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
             )
             .select()
         ).catch(() => {});
+      }
+
+      // Langsung proses auto-download ZIP trial begitu claim valid (fallback button tetap tersedia di /checkout)
+      setDownloadingZip(true);
+      try {
+        const targetFile = trialItem.trialFileUrl || trialItem.name;
+        const dlUrl = `/api/download-zip?file=${encodeURIComponent(targetFile)}&order=${encodeURIComponent(orderId)}&type=trial&email=${encodeURIComponent(cleanedEmail)}`;
+        const dlRes = await fetch(dlUrl, { signal: controller.signal });
+        if (dlRes.ok) {
+          const blob = await dlRes.blob();
+          const urlBlob = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = urlBlob;
+          const cd = dlRes.headers.get('Content-Disposition');
+          let downloadName = `BT_${font.name.replace(/\s+/g, '_')}_Trial.zip`;
+          if (cd && cd.includes('filename=')) {
+            downloadName = cd.split('filename=')[1].split(';')[0].replace(/["']/g, '').trim();
+          }
+          a.download = downloadName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => window.URL.revokeObjectURL(urlBlob), 4000);
+        }
+      } catch (dlErr) {
+        console.warn('Auto trial download fallback to checkout button:', dlErr);
       }
 
       onClose();
@@ -204,8 +238,20 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
           </label>
 
           {error && (
-            <div className="p-3 border border-red-800/25 bg-red-50 text-red-900 text-xs font-sans">
-              {error}
+            <div className="p-3 border border-red-800/25 bg-red-50 text-red-900 text-xs font-sans space-y-2.5">
+              <p>{error}</p>
+              {isAlreadyClaimedError && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    navigate(`/user/auth?email=${encodeURIComponent(email.trim().toLowerCase())}`);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-vintage-ink text-vintage-paper text-[10px] font-bold uppercase tracking-widest cursor-pointer hover:opacity-90"
+                >
+                  Sign In to Buyer Dashboard <ArrowRight size={12} />
+                </button>
+              )}
             </div>
           )}
 
@@ -216,7 +262,7 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
           >
             {loading ? (
               <>
-                <Loader2 size={15} className="animate-spin" /> Preparing Trial...
+                <Loader2 size={15} className="animate-spin" /> {downloadingZip ? 'Downloading Trial ZIP...' : 'Preparing Trial...'}
               </>
             ) : (
               <>
