@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Copy, LayoutGrid, Rows3 } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Copy, LayoutGrid, Rows3 } from 'lucide-react';
 import { getFontSlug } from '../utils/fontCache';
 import {
   appendMetricProjectionParam,
@@ -15,6 +15,7 @@ interface VintageProofSheetProps {
   title?: string;
   showModeToggle?: boolean;
   defaultMode?: 'cards' | 'list';
+  pageSize?: number;
   affiliateCode?: string | null;
   copiedFontId?: string | null;
   onCopyAffiliate?: (e: React.MouseEvent, fontId: string) => void;
@@ -73,17 +74,45 @@ export const VintageProofSheet: React.FC<VintageProofSheetProps> = ({
   title = 'BombasType Archive',
   showModeToggle = true,
   defaultMode = 'cards',
+  pageSize,
   affiliateCode,
   copiedFontId,
   onCopyAffiliate,
 }) => {
   const navigate = useNavigate();
+  const containerRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<'cards' | 'list'>(defaultMode);
   const [readyMap, setReadyMap] = useState<Record<string, boolean>>({});
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const effectivePageSize = pageSize && pageSize > 0 ? pageSize : fonts.length || 1;
+  const totalPages = pageSize && pageSize > 0 ? Math.max(1, Math.ceil(fonts.length / pageSize)) : 1;
+
+  useEffect(() => {
+    setCurrentPage((prev) => Math.min(prev, totalPages));
+  }, [totalPages]);
+
+  const visibleFonts = useMemo(() => {
+    if (!pageSize || pageSize <= 0) return fonts;
+    const start = (currentPage - 1) * pageSize;
+    return fonts.slice(start, start + pageSize);
+  }, [fonts, pageSize, currentPage]);
+
+  const handlePageChange = (nextPage: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    if (clamped === currentPage) return;
+    setCurrentPage(clamped);
+    if (containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      if (rect.top < 80) {
+        containerRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
-    fonts.forEach((font) => {
+    visibleFonts.forEach((font) => {
       const id = String(font.id);
       if (readyMap[id]) return;
       const file = getPrimaryFontFile(font);
@@ -107,12 +136,14 @@ export const VintageProofSheet: React.FC<VintageProofSheetProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [fonts]);
+  }, [visibleFonts]);
 
   const listPreviewText = useMemo(() => 'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz', []);
+  const rangeStart = fonts.length === 0 ? 0 : (currentPage - 1) * effectivePageSize + 1;
+  const rangeEnd = Math.min(fonts.length, currentPage * effectivePageSize);
 
   return (
-    <div className="border border-vintage-ink/20 bg-vintage-paper">
+    <div ref={containerRef} className="border border-vintage-ink/20 bg-vintage-paper scroll-mt-24">
       {/* Toolbar Header */}
       {showModeToggle && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-vintage-ink/15 bg-vintage-background">
@@ -148,13 +179,13 @@ export const VintageProofSheet: React.FC<VintageProofSheetProps> = ({
 
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-vintage-ink/15">
-          {[1, 2, 3, 4].map((i) => (
+          {Array.from({ length: pageSize && pageSize > 0 ? pageSize : 4 }, (_, i) => (
             <div key={i} className="min-h-[320px] bg-vintage-paper p-5 animate-pulse" />
           ))}
         </div>
       ) : mode === 'cards' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-vintage-ink/15">
-          {fonts.map((font, index) => {
+          {visibleFonts.map((font, index) => {
             const id = String(font.id);
             const slug = getFontSlug(font);
             const file = getPrimaryFontFile(font);
@@ -294,7 +325,7 @@ export const VintageProofSheet: React.FC<VintageProofSheetProps> = ({
       ) : (
         /* LIST VIEW */
         <div className="divide-y divide-vintage-ink/15">
-          {fonts.map((font) => {
+          {visibleFonts.map((font) => {
             const id = String(font.id);
             const slug = getFontSlug(font);
             const file = getPrimaryFontFile(font);
@@ -376,6 +407,55 @@ export const VintageProofSheet: React.FC<VintageProofSheetProps> = ({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Pagination Bar (when pageSize is set and multiple pages exist) */}
+      {!loading && totalPages > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-t border-vintage-ink/15 bg-vintage-background">
+          <span className="font-mono text-[11px] text-vintage-ink/65">
+            Showing {rangeStart}–{rangeEnd} of {fonts.length} Fonts
+          </span>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => handlePageChange(currentPage - 1)}
+              disabled={currentPage === 1}
+              aria-label="Previous Page"
+              className="inline-flex items-center justify-center h-8 px-2.5 border border-vintage-ink/20 bg-white text-vintage-ink hover:border-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper disabled:opacity-35 disabled:pointer-events-none transition-colors font-sans text-[11px] font-semibold uppercase tracking-wider cursor-pointer"
+            >
+              <ChevronLeft size={14} />
+              <span className="hidden sm:inline ml-0.5">Prev</span>
+            </button>
+
+            {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
+              <button
+                key={pageNum}
+                type="button"
+                onClick={() => handlePageChange(pageNum)}
+                aria-current={pageNum === currentPage ? 'page' : undefined}
+                className={`inline-flex items-center justify-center h-8 min-w-8 px-2 border font-mono text-[11px] font-bold transition-colors cursor-pointer ${
+                  pageNum === currentPage
+                    ? 'bg-vintage-ink text-vintage-paper border-vintage-ink'
+                    : 'bg-white text-vintage-ink/75 border-vintage-ink/20 hover:border-vintage-ink hover:text-vintage-ink'
+                }`}
+              >
+                {pageNum}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => handlePageChange(currentPage + 1)}
+              disabled={currentPage === totalPages}
+              aria-label="Next Page"
+              className="inline-flex items-center justify-center h-8 px-2.5 border border-vintage-ink/20 bg-white text-vintage-ink hover:border-vintage-ink hover:bg-vintage-ink hover:text-vintage-paper disabled:opacity-35 disabled:pointer-events-none transition-colors font-sans text-[11px] font-semibold uppercase tracking-wider cursor-pointer"
+            >
+              <span className="hidden sm:inline mr-0.5">Next</span>
+              <ChevronRight size={14} />
+            </button>
+          </div>
         </div>
       )}
     </div>

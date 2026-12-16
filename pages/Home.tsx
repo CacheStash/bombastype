@@ -146,7 +146,7 @@ export default function Home() {
   const navigate = useNavigate();
   const { openTryFree } = useCart();
   const [featuredFonts, setFeaturedFonts] = useState<any[]>([]);
-  const [recentFonts, setRecentFonts] = useState<any[]>([]);
+  const [collectionFonts, setCollectionFonts] = useState<any[]>([]);
   const [allFonts, setAllFonts] = useState<any[]>([]);
   const [currentTesterFontIndex, setCurrentTesterFontIndex] = useState<number>(0);
   const [loading, setLoading] = useState(true);
@@ -186,9 +186,8 @@ export default function Home() {
         if (parsed.all && parsed.all.length > 0) {
           const all = parsed.all;
           const featured = all.filter((f: any) => f.metadata?.is_featured).slice(0, 3);
-          const recent = all.filter((f: any) => f.metadata?.is_handpicked).slice(0, 4);
           setFeaturedFonts(featured.length > 0 ? featured : all.slice(0, 3));
-          setRecentFonts(recent.length > 0 ? recent : all.slice(0, 4));
+          setCollectionFonts(all);
           const sortedByName = [...all].sort((a: any, b: any) => (a.name || '').localeCompare(b.name || ''));
           setAllFonts(sortedByName);
           const briswoodIdx = sortedByName.findIndex((f: any) => f.name.toLowerCase().includes('briswood'));
@@ -201,25 +200,7 @@ export default function Home() {
     fetchData();
   }, []);
 
-  const [loadedPreviewFonts, setLoadedPreviewFonts] = useState<Record<string, boolean>>({});
   const [hoveredFeaturedId, setHoveredFeaturedId] = useState<string | null>(null);
-
-  // Protected Font Face Registration untuk Recent Fonts (Subset Alphanumeric & Isolated Font Family)
-  useEffect(() => {
-    if (recentFonts.length === 0) return;
-    recentFonts.forEach(f => {
-      const pIdx = f.metadata?.primary_font_index || 0;
-      const file = Array.isArray(f.font_files) ? f.font_files[pIdx] : f.file_url;
-      if (!file) return;
-      const version = new Date(f.updated_at || f.created_at || Date.now()).getTime();
-      const baseUrl = file.startsWith('http') || file.startsWith('/') ? file : `/api/fonts-preview/${file}?subset=alphanumeric&v=s4_${version}`;
-      const url = appendMetricProjectionParam(baseUrl, file);
-      const familyKey = `${f.name}-preview-${pIdx}`;
-      loadProtectedFontFace(familyKey, url)
-        .then(() => setLoadedPreviewFonts(prev => (prev[familyKey] ? prev : { ...prev, [familyKey]: true })))
-        .catch(() => setLoadedPreviewFonts(prev => (prev[familyKey] ? prev : { ...prev, [familyKey]: true })));
-    });
-  }, [recentFonts]);
 
   const fetchData = async () => {
     try {
@@ -238,10 +219,9 @@ export default function Home() {
         } catch (_) {}
 
         const featured = all.filter(f => f.metadata?.is_featured).slice(0, 3);
-        const recent = all.filter(f => f.metadata?.is_handpicked).slice(0, 4);
         
         setFeaturedFonts(featured.length > 0 ? featured : all.slice(0, 3));
-        setRecentFonts(recent.length > 0 ? recent : all.slice(0, 4));
+        setCollectionFonts(all);
         
         const sortedByName = [...all].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
         setAllFonts(sortedByName);
@@ -457,9 +437,29 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 3. Type Yourself Section (Pindah ke Bawah Popular Fonts) */}
+      {/* 3. Font Collections Section (2 Rows Card View + Pagination, Below Popular Fonts) */}
+      <section className="mb-16 md:mb-24 relative z-10 px-4 md:px-8 lg:px-12 w-full mx-auto">
+        <div className="divider mb-10">
+          <h2 className="text-3xl md:text-5xl font-script capitalize">Font Collections</h2>
+        </div>
+        <VintageProofSheet
+          fonts={collectionFonts}
+          loading={loading}
+          onTryFree={openTryFree}
+          title="Font Collections"
+          pageSize={8}
+          affiliateCode={affiliateCode}
+          copiedFontId={copiedFontId}
+          onCopyAffiliate={handleCopyAffiliate}
+        />
+      </section>
+
+      {/* 4. Storewide Promotion Banner (Below Font Collections, Above Type Yourself) */}
+      <HomePromoSection />
+
+      {/* 5. Type Yourself Section (Below Promotion Banner) */}
       {activeTesterFont && (
-        <section className="mb-20 md:mb-32 relative z-10 px-4 md:px-8 lg:px-12 w-full mx-auto">
+        <section className="mb-16 md:mb-24 relative z-10 px-4 md:px-8 lg:px-12 w-full mx-auto">
           <div className="divider mb-8">
             <h2 className="text-3xl md:text-5xl font-script capitalize">Type Yourself</h2>
           </div>
@@ -579,25 +579,6 @@ export default function Home() {
           </div>
         </section>
       )}
-
-      {/* 4. Storewide Promotion Banner (Above Handpicked Fonts) */}
-      <HomePromoSection />
-
-      {/* 5. Handpicked Fonts Section (Vintage Proof Sheet — Card & List View, No Scroll Deck) */}
-      <section className="mb-16 md:mb-24 relative z-10 px-4 md:px-8 lg:px-12 w-full mx-auto">
-        <div className="divider mb-10">
-          <h2 className="text-3xl md:text-5xl font-script capitalize">Handpicked Fonts</h2>
-        </div>
-        <VintageProofSheet
-          fonts={recentFonts}
-          loading={loading}
-          onTryFree={openTryFree}
-          title="Handpicked Archive"
-          affiliateCode={affiliateCode}
-          copiedFontId={copiedFontId}
-          onCopyAffiliate={handleCopyAffiliate}
-        />
-      </section>
     </div>
   );
 }
