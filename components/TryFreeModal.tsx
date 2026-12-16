@@ -21,35 +21,17 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
   const [name, setName] = useState('');
   const [subscribe, setSubscribe] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [checkingMember, setCheckingMember] = useState(false);
+  const [isLoggedInAccount, setIsLoggedInAccount] = useState(false);
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isAlreadyClaimedError, setIsAlreadyClaimedError] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    setError(null);
-    setIsAlreadyClaimedError(false);
-    setLoading(false);
-    setDownloadingZip(false);
-    return () => {
-      abortRef.current?.abort();
-    };
-  }, [font?.id]);
-
-  if (!font) return null;
-
-  const activePromo = getActiveStorePromo();
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (loading) return;
-    if (!subscribe) {
-      setError('Please check the newsletter subscription box to unlock your free personal trial.');
-      return;
-    }
-
-    const cleanedEmail = email.trim().toLowerCase();
-    const cleanedName = name.trim() || cleanedEmail.split('@')[0] || 'Designer';
+  const executeTrialClaim = async (rawEmail: string, rawName: string, skipEmailValidation = false) => {
+    if (!font || loading) return;
+    const cleanedEmail = rawEmail.trim().toLowerCase();
+    const cleanedName = rawName.trim() || cleanedEmail.split('@')[0] || 'Designer';
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -60,10 +42,12 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
     setError(null);
     setIsAlreadyClaimedError(false);
     try {
-      const { validateLegitEmail } = await import('../lib/emailValidator');
-      const validation = await validateLegitEmail(cleanedEmail);
-      if (!validation.isValid) {
-        throw new Error(validation.message || 'Please enter a valid email address.');
+      if (!skipEmailValidation) {
+        const { validateLegitEmail } = await import('../lib/emailValidator');
+        const validation = await validateLegitEmail(cleanedEmail);
+        if (!validation.isValid) {
+          throw new Error(validation.message || 'Please enter a valid email address.');
+        }
       }
 
       const orderId = `BT-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -173,6 +157,60 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
     }
   };
 
+  useEffect(() => {
+    setError(null);
+    setIsAlreadyClaimedError(false);
+    setLoading(false);
+    setDownloadingZip(false);
+    setIsLoggedInAccount(false);
+    if (!font) return;
+
+    let cancelled = false;
+    (async () => {
+      setCheckingMember(true);
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (cancelled || !user?.email) return;
+        const userEmail = user.email.trim().toLowerCase();
+        const userName = (user.user_metadata?.full_name || userEmail.split('@')[0] || 'Designer').trim();
+        setIsLoggedInAccount(true);
+        setEmail(userEmail);
+        setName(userName);
+
+        const { data: subRow } = await supabase
+          .from('fontsubscribers')
+          .select('id, status')
+          .eq('email', userEmail)
+          .maybeSingle();
+
+        if (!cancelled && subRow && subRow.status !== 'unsubscribed') {
+          setCheckingMember(false);
+          await executeTrialClaim(userEmail, userName, true);
+          return;
+        }
+      } catch (_) {}
+      if (!cancelled) setCheckingMember(false);
+    })();
+
+    return () => {
+      cancelled = true;
+      abortRef.current?.abort();
+    };
+  }, [font?.id]);
+
+  if (!font) return null;
+
+  const activePromo = getActiveStorePromo();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!subscribe) {
+      setError('Please check the newsletter subscription box to unlock your free personal trial.');
+      return;
+    }
+    await executeTrialClaim(email, name, false);
+  };
+
   return (
     <div
       className="fixed inset-0 z-[220] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
@@ -257,10 +295,10 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
 
           <button
             type="submit"
-            disabled={loading || !email.trim() || !subscribe}
+            disabled={loading || checkingMember || !email.trim() || !subscribe}
             className="vintage-btn btn-reverse w-full py-3.5 text-[11px] font-bold uppercase tracking-[0.2em] flex items-center justify-center gap-2 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
           >
-            {loading ? (
+            {loading || checkingMember ? (
               <>
                 <Loader2 size={15} className="animate-spin" /> {downloadingZip ? 'Downloading Trial ZIP...' : 'Preparing Trial...'}
               </>
@@ -270,6 +308,21 @@ export const TryFreeModal: React.FC<TryFreeModalProps> = ({ font, onClose }) => 
               </>
             )}
           </button>
+
+          {!isLoggedInAccount && (
+            <div className="pt-1 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  navigate('/user/auth');
+                }}
+                className="font-sans text-[11px] text-vintage-ink/60 hover:text-vintage-accent transition-colors cursor-pointer"
+              >
+                Already subscribed? <span className="underline text-vintage-ink">Sign in for 1-click trial downloads</span>
+              </button>
+            </div>
+          )}
         </form>
 
         <div className="mt-5 pt-4 border-t border-vintage-ink/15 flex items-start gap-2.5 text-xs font-sans text-vintage-ink/65">
