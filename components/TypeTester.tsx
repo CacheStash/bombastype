@@ -346,11 +346,34 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
     return () => clearTimeout(idleTimer);
   }, [config.font_files, config.name, config.file_url, activeStyleIndex, isLayeredMode]);
 
+  // Glyph map: saat Layered Mode ON, prioritaskan style Regular/Base agar jelas terbaca;
+  // saat Layered Mode OFF, ikuti style aktif yang dipilih user di TypeTester.
+  const layeredRegularIndex = React.useMemo(() => {
+    const files: string[] = Array.isArray(config.font_files) ? config.font_files : [];
+    const EFFECT_RE = /(engraved|highlight|contour|outline|extrude|shadow|inline|bevel|shade|gradient|accent|3d|drop)/i;
+    const REGULAR_RE = /(regular|base|solid|roman|normal|book)/i;
+    const regIdx = files.findIndex((f, i) => {
+      const hint = `${f || ''} ${detectedStyleNames[i] || ''}`;
+      return REGULAR_RE.test(hint) && !EFFECT_RE.test(hint);
+    });
+    if (regIdx !== -1) return regIdx;
+    const nonEffectIdx = files.findIndex((f, i) => {
+      const hint = `${f || ''} ${detectedStyleNames[i] || ''}`;
+      return !EFFECT_RE.test(hint);
+    });
+    if (nonEffectIdx !== -1) return nonEffectIdx;
+    const pIdx = Number((config as any).metadata?.primary_font_index);
+    if (Number.isInteger(pIdx) && pIdx >= 0 && pIdx < files.length) return pIdx;
+    return layers[0]?.fontIndex ?? 0;
+  }, [config.font_files, (config as any).metadata?.primary_font_index, detectedStyleNames, layers]);
+
+  const glyphSourceIndex = isLayeredMode ? layeredRegularIndex : activeStyleIndex;
+
   useEffect(() => {
     let targetFile = '';
     const files = Array.isArray(config.font_files) ? config.font_files : (config.file_url ? [config.file_url] : []);
-    if (!files[activeStyleIndex]) return;
-    const f = files[activeStyleIndex];
+    if (!files[glyphSourceIndex]) return;
+    const f = files[glyphSourceIndex];
     const configAny = config as any;
     const version = new Date(configAny.updated_at || configAny.created_at || Date.now()).getTime();
     const baseTargetFile = f.startsWith('http') || f.startsWith('/') ? f : `/api/fonts/${f}?v=s4_${version}`;
@@ -481,7 +504,7 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
       setIsLoadingGlyphs(false);
       console.warn("loadProtectedOpenType error:", err);
     });
-  }, [config, activeStyleIndex]);
+  }, [config, glyphSourceIndex]);
 
   useEffect(() => { 
     setFilteredGlyphs(detectedGlyphs); 
