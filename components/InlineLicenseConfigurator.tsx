@@ -206,6 +206,12 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
   );
   const deviceAddonPrice = isCorporate ? 0 : Math.round(effectiveBase * activeDeviceOption.multiplier);
 
+  const getRowPrice = (row: LicenseRowDef, scaleKey: string): number => {
+    const opt = row.scales.find((s) => s.key === scaleKey);
+    if (!opt) return 0;
+    return Math.round(effectiveBase * opt.multiplier);
+  };
+
   const { subtotal, bundleSavings, activeCount, autoUpgradedToCorporate } = useMemo(() => {
     if (isCorporate) {
       const corp = activeDiscount > 0 ? Math.round(corporateBase * (1 - activeDiscount / 100)) : corporateBase;
@@ -299,12 +305,6 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
     notAllowed.push('SaaS / online editors or POD end-user customizers (requires Custom OEM License)');
     return { allowed, notAllowed };
   }, [effectiveCorporate, selectedScales, activeDeviceOption]);
-
-  const getRowPrice = (row: LicenseRowDef, scaleKey: string): number => {
-    const opt = row.scales.find((s) => s.key === scaleKey);
-    if (!opt) return 0;
-    return Math.round(effectiveBase * opt.multiplier);
-  };
 
   const toggleRow = (row: LicenseRowDef) => {
     setIsCorporate(false);
