@@ -109,6 +109,10 @@ const QUICK_FAQS = [
     a: 'No. Installation Devices strictly control how many internal computers belonging to your single organization may install the font files. Your commercial usage limits (Personal Logo scope, print units, web pageviews, social followers, etc.) remain governed by the Usage Tiers you selected, and font files cannot be shared with external clients or third parties.'
   },
   {
+    q: 'Can I buy a license for a client, trademark a logo, or embed fonts in a SaaS / POD customizer?',
+    a: 'Each license covers 1 brand or legal entity—enter your client\'s name in "Licensed To" at checkout (each client needs their own license). Logo & Branding allows trademarking finished outlined/vector logos. Embedding in SaaS editors or Print-on-Demand text customizers requires a Custom OEM License.'
+  },
+  {
     q: 'Forgot your Buyer Dashboard password?',
     a: 'Use "Forgot Password?" on the Sign In page to receive a one-time reset code via email (up to 2 requests/day), or email bombastype@gmail.com for manual assistance.'
   }

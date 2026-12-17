@@ -6281,10 +6281,12 @@ ${fontUrls}
           licenseBody += `Device seats strictly cover computers/workstations owned or directly controlled by the single named Licensee (one individual or one legal business entity). Upgrading Device Seats—including Unlimited Devices—does NOT increase, override, or expand the commercial scope or audience/unit caps of your selected Usage License(s) (e.g., a Personal Logo license with Unlimited Devices remains strictly limited to one personal/non-corporate brand, and a 10K Webviews license remains capped at 10,000 monthly pageviews). Font files may never be shared or installed on devices belonging to external clients, partner agencies, or third parties.\n\n`;
         }
 
-        licenseBody += `GENERAL RULES:\n`;
-        licenseBody += `1. This license is non-transferable and belongs strictly to the buyer.\n`;
-        licenseBody += `2. You may not sell, rent, sublicense, or redistribute the font files.\n`;
-        licenseBody += `3. The font software remains the sole property of Bombastype.\n\n`;
+        licenseBody += `GENERAL RULES & PROHIBITIONS:\n`;
+        licenseBody += `1. One License = One Legal Entity / Brand. This license is non-transferable and belongs strictly to the named Licensee (or client entity entered at checkout). Agencies must purchase a separate license for each client.\n`;
+        licenseBody += `2. You may not sell, rent, sublicense, or redistribute the font files to external clients or third parties.\n`;
+        licenseBody += `3. SaaS / OEM / POD Restriction: Embedding font files in online design editors, web-to-print tools, Print-on-Demand customizers, or editable templates where end-users generate custom text is strictly prohibited without a Custom OEM/Enterprise License.\n`;
+        licenseBody += `4. Trademark Notice: Logo & Branding licenses allow trademarking finished outlined/vectorized logo artwork (never exclusive ownership of the font software itself). Personal Logo is strictly limited to one individual/freelancer brand (non-corporate).\n`;
+        licenseBody += `5. The font software remains the sole intellectual property of Bombastype.\n\n`;
 
         if (isTrial) {
           licenseBody += `COMMERCIAL UPGRADE OFFER (15% OFF):\n`;

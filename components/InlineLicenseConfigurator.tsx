@@ -206,36 +206,83 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
   );
   const deviceAddonPrice = isCorporate ? 0 : Math.round(effectiveBase * activeDeviceOption.multiplier);
 
-  const coverageBreakdown = useMemo(() => {
+  const { subtotal, bundleSavings, activeCount, autoUpgradedToCorporate } = useMemo(() => {
     if (isCorporate) {
+      const corp = activeDiscount > 0 ? Math.round(corporateBase * (1 - activeDiscount / 100)) : corporateBase;
+      return { subtotal: corp, bundleSavings: 0, activeCount: 1, autoUpgradedToCorporate: false };
+    }
+    let sum = 0;
+    let qualifying = 0;
+    let count = 0;
+    LICENSE_ROWS.forEach((row) => {
+      const key = selectedScales[row.id];
+      if (key) {
+        const p = getRowPrice(row, key);
+        sum += p;
+        count++;
+        if (p >= 250) qualifying++;
+      }
+    });
+    if (count > 0 && deviceAddonPrice > 0) {
+      sum += deviceAddonPrice;
+    }
+    const bundleRate = qualifying === 3 ? 0.15 : qualifying === 4 ? 0.2 : qualifying >= 5 ? 0.25 : 0;
+    const afterBundle = sum * (1 - bundleRate);
+    const hitCorporateCap = count > 0 && afterBundle >= corporateBase;
+    const cappedPreDiscount = Math.min(afterBundle, corporateBase);
+    const finalVal = activeDiscount > 0 ? cappedPreDiscount * (1 - activeDiscount / 100) : cappedPreDiscount;
+    return {
+      subtotal: Math.round(finalVal),
+      bundleSavings: Math.round(sum - afterBundle),
+      activeCount: count,
+      autoUpgradedToCorporate: hitCorporateCap,
+    };
+  }, [isCorporate, selectedScales, effectiveBase, corporateBase, activeDiscount, deviceAddonPrice]);
+
+  const effectiveCorporate = isCorporate || autoUpgradedToCorporate;
+
+  const coverageBreakdown = useMemo(() => {
+    if (effectiveCorporate) {
       return {
         allowed: [
-          'Install on Unlimited Devices (PC / Mac — OTF / TTF)',
+          'Full Font Family — Install on Unlimited Internal Devices (PC / Mac — OTF / TTF)',
           'Unlimited commercial print, packaging, merchandise & static graphics',
-          'Brand logos, wordmarks & trademarked identity systems',
+          'Outlined brand logos, wordmarks & trademarkable identity systems (1 legal entity)',
           'Unlimited web (@font-face), social/video channels, apps, games & global broadcast',
         ],
-        notAllowed: [],
+        notAllowed: [
+          'SaaS / online design editors or POD customizers where end-users type custom text (requires Custom OEM License)',
+          'Sharing or redistributing font files to external clients or third parties',
+        ],
       };
     }
     const allowed: string[] = [];
     const notAllowed: string[] = [];
     const hasAnyUsage = Object.values(selectedScales).some(Boolean);
     if (hasAnyUsage) {
-      allowed.push(`Install on ${activeDeviceOption.label.replace(' (Included)', '')} (PC / Mac — OTF / TTF)`);
+      allowed.push(`Install on ${activeDeviceOption.label.replace(' (Included)', '')} (internal seats — 1 legal entity)`);
     }
     if (selectedScales.desktop) {
       allowed.push('Commercial print, packaging, posters & merchandise production');
     } else {
       notAllowed.push('Commercial print runs, packaging & merchandise (add Print & Merch)');
     }
-    if (selectedScales.web || selectedScales.social) {
-      allowed.push('Website embedding & commercial social/video content');
+    if (selectedScales.web) {
+      allowed.push('Website embedding via @font-face (WOFF / WOFF2)');
     } else {
-      notAllowed.push('Websites & monetized social/video channels (add Web or Social)');
+      notAllowed.push('Website @font-face embedding (add Web License)');
+    }
+    if (selectedScales.social) {
+      allowed.push('Monetized social media & video channels (YouTube, TikTok, Reels)');
+    } else {
+      notAllowed.push('Monetized social media & video channels (add Social Media)');
     }
     if (selectedScales.logo_branding) {
-      allowed.push('Company logos, wordmarks & trademarked brand identity');
+      allowed.push(
+        selectedScales.logo_branding === 'personal'
+          ? '1 Personal / solo freelancer brand logo (non-corporate, outlined vector)'
+          : 'Outlined company logos, wordmarks & trademarkable brand identity (1 entity)'
+      );
     } else {
       notAllowed.push('Brand logos & wordmarks (add Logo & Branding)');
     }
@@ -249,8 +296,9 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
     } else {
       notAllowed.push('TV & broadcast advertising (add Broadcast)');
     }
+    notAllowed.push('SaaS / online editors or POD end-user customizers (requires Custom OEM License)');
     return { allowed, notAllowed };
-  }, [isCorporate, selectedScales, activeDeviceOption]);
+  }, [effectiveCorporate, selectedScales, activeDeviceOption]);
 
   const getRowPrice = (row: LicenseRowDef, scaleKey: string): number => {
     const opt = row.scales.find((s) => s.key === scaleKey);
@@ -274,45 +322,15 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
     }));
   };
 
-  const { subtotal, bundleSavings, activeCount } = useMemo(() => {
-    if (isCorporate) {
-      const corp = activeDiscount > 0 ? Math.round(corporateBase * (1 - activeDiscount / 100)) : corporateBase;
-      return { subtotal: corp, bundleSavings: 0, activeCount: 1 };
-    }
-    let sum = 0;
-    let qualifying = 0;
-    let count = 0;
-    LICENSE_ROWS.forEach((row) => {
-      const key = selectedScales[row.id];
-      if (key) {
-        const p = getRowPrice(row, key);
-        sum += p;
-        count++;
-        if (p >= 250) qualifying++;
-      }
-    });
-    if (count > 0 && deviceAddonPrice > 0) {
-      sum += deviceAddonPrice;
-    }
-    const bundleRate = qualifying === 3 ? 0.15 : qualifying === 4 ? 0.2 : qualifying >= 5 ? 0.25 : 0;
-    const afterBundle = sum * (1 - bundleRate);
-    const cappedPreDiscount = Math.min(afterBundle, corporateBase);
-    const finalVal = activeDiscount > 0 ? cappedPreDiscount * (1 - activeDiscount / 100) : cappedPreDiscount;
-    return {
-      subtotal: Math.round(finalVal),
-      bundleSavings: Math.round(sum - afterBundle),
-      activeCount: count,
-    };
-  }, [isCorporate, selectedScales, effectiveBase, corporateBase, activeDiscount, deviceAddonPrice]);
-
   const handleCommit = (goToCheckout: boolean) => {
-    if (!isCorporate && activeCount === 0) return;
+    if (!effectiveCorporate && activeCount === 0) return;
 
-    const chosenFiles = isSingleStyle
+    const commitSingleStyle = !effectiveCorporate && isSingleStyle;
+    const chosenFiles = commitSingleStyle
       ? fontFiles.filter((f) => f === selectedPackage)
       : fontFiles;
 
-    const packageLabel = isSingleStyle
+    const packageLabel = commitSingleStyle
       ? `Single Style (${cleanStyleLabel(selectedPackage, font.name)})`
       : `Full Family (${styleCount} ${styleCount === 1 ? 'Style' : 'Styles'})`;
 
@@ -320,7 +338,7 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
     const usageSummaryParts: string[] = [];
     let primaryTier = 'SOLO';
 
-    if (isCorporate) {
+    if (effectiveCorporate) {
       activeUsages.push('ALL-IN-ONE');
       primaryTier = 'CORPORATE';
       usageSummaryParts.push('Corporate All-in-One');
@@ -329,8 +347,7 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
         const key = selectedScales[row.id];
         if (key) {
           const opt = row.scales.find((s) => s.key === key);
-          const mappedUsage = row.id === 'web' || row.id === 'social' ? 'social_web' : row.id;
-          if (!activeUsages.includes(mappedUsage)) activeUsages.push(mappedUsage);
+          if (!activeUsages.includes(row.id)) activeUsages.push(row.id);
           primaryTier = key.toUpperCase();
           if (opt) usageSummaryParts.push(`${row.label.replace(' License', '')}: ${opt.label}`);
         }
@@ -341,23 +358,23 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
       cartId: crypto.randomUUID(),
       id: font.id,
       fontId: font.name,
-      name: isSingleStyle ? `${font.name} — ${cleanStyleLabel(selectedPackage, font.name)}` : font.name,
+      name: commitSingleStyle ? `${font.name} — ${cleanStyleLabel(selectedPackage, font.name)}` : font.name,
       price: subtotal,
       tier: primaryTier,
       usages: activeUsages,
       font_files: chosenFiles.length > 0 ? chosenFiles : fontFiles,
       trialFileUrl: font.trial_file_url || '',
       metadata: {
-        mpv: (isCorporate ? usageSummaryParts : [`Devices: ${activeDeviceOption.label.replace(' (Included)', '')}`, ...usageSummaryParts]).join(' · '),
+        mpv: (effectiveCorporate ? usageSummaryParts : [`Devices: ${activeDeviceOption.label.replace(' (Included)', '')}`, ...usageSummaryParts]).join(' · '),
         ...(licensedTo.trim() ? { licensed_to: licensedTo.trim() } : {}),
         package_label: packageLabel,
-        is_single_style: isSingleStyle,
-        selected_style_file: isSingleStyle ? selectedPackage : null,
-        selected_style_label: isSingleStyle ? cleanStyleLabel(selectedPackage, font.name) : null,
-        is_corporate: isCorporate,
-        device_tier: isCorporate ? 'dev_unlimited' : selectedDeviceTier,
-        device_label: isCorporate ? 'Unlimited Devices' : activeDeviceOption.label,
-        selected_scales: isCorporate ? null : selectedScales,
+        is_single_style: commitSingleStyle,
+        selected_style_file: commitSingleStyle ? selectedPackage : null,
+        selected_style_label: commitSingleStyle ? cleanStyleLabel(selectedPackage, font.name) : null,
+        is_corporate: effectiveCorporate,
+        device_tier: effectiveCorporate ? 'dev_unlimited' : selectedDeviceTier,
+        device_label: effectiveCorporate ? 'Unlimited Devices' : activeDeviceOption.label,
+        selected_scales: effectiveCorporate ? null : selectedScales,
       } as any,
     });
 
@@ -595,7 +612,7 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
                 {/* CORPORATE ALL-IN-ONE OPTION */}
                 <div
                   className={`p-4 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                    isCorporate ? 'bg-vintage-ink text-vintage-paper' : 'bg-vintage-paper/70 hover:bg-vintage-paper'
+                    effectiveCorporate ? 'bg-vintage-ink text-vintage-paper' : 'bg-vintage-paper/70 hover:bg-vintage-paper'
                   }`}
                 >
                   <button
@@ -608,23 +625,23 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
                   >
                     <span
                       className={`mt-0.5 w-4 h-4 border flex items-center justify-center shrink-0 ${
-                        isCorporate
+                        effectiveCorporate
                           ? 'bg-vintage-paper border-vintage-paper text-vintage-ink'
                           : 'border-vintage-ink/35 bg-white'
                       }`}
                     >
-                      {isCorporate && <Check size={11} strokeWidth={3} />}
+                      {effectiveCorporate && <Check size={11} strokeWidth={3} />}
                     </span>
                     <div>
-                      <span className={`text-sm font-serif font-semibold block ${isCorporate ? 'text-vintage-paper' : 'text-vintage-ink'}`}>
-                        Corporate All-in-One License
+                      <span className={`text-sm font-serif font-semibold block ${effectiveCorporate ? 'text-vintage-paper' : 'text-vintage-ink'}`}>
+                        Corporate All-in-One License {autoUpgradedToCorporate ? '(Auto-Upgraded)' : ''}
                       </span>
-                      <span className={`text-xs block mt-0.5 ${isCorporate ? 'text-vintage-paper/75' : 'text-vintage-ink/65'}`}>
-                        Unlimited Desktop, Web, Social, Logo &amp; Branding, App/Game &amp; Worldwide Broadcast — Full Family forever.
+                      <span className={`text-xs block mt-0.5 ${effectiveCorporate ? 'text-vintage-paper/75' : 'text-vintage-ink/65'}`}>
+                        Unlimited Devices, Print &amp; Merch, Web, Social, Logo &amp; Branding, App/Game &amp; Worldwide Broadcast — Full Family forever.
                       </span>
                     </div>
                   </button>
-                  <div className={`font-mono text-base font-bold shrink-0 ${isCorporate ? 'text-amber-300' : 'text-vintage-ink'}`}>
+                  <div className={`font-mono text-base font-bold shrink-0 ${effectiveCorporate ? 'text-amber-300' : 'text-vintage-ink'}`}>
                     ${corporateBase.toLocaleString()}
                   </div>
                 </div>
@@ -658,6 +675,9 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
                 placeholder="e.g. Acme Creative LLC"
                 className="w-full h-10 px-3 bg-vintage-paper border border-vintage-ink/20 focus:border-vintage-ink text-xs font-serif text-vintage-ink placeholder:text-vintage-ink/40 outline-none"
               />
+              <p className="text-[10px] font-sans leading-relaxed text-vintage-ink/65 mt-1">
+                1 license covers 1 brand or legal entity. Buying for a client? Enter the client&apos;s company/brand name — each client requires its own license.
+              </p>
             </div>
 
             {/* ALLOWED / NOT ALLOWED CLARITY PANEL */}
@@ -702,7 +722,12 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
 
             {/* PRICE BREAKDOWN */}
             <div className="space-y-2 pt-1 border-t border-vintage-ink/15">
-              {bundleSavings > 0 && (
+              {autoUpgradedToCorporate && (
+                <div className="text-[11px] font-sans font-semibold text-vintage-accent bg-vintage-accent/10 border border-vintage-accent/30 px-2.5 py-1.5">
+                  Auto-upgraded to Corporate All-in-One (Full Family + Unlimited Devices + All 6 Licenses)
+                </div>
+              )}
+              {bundleSavings > 0 && !autoUpgradedToCorporate && (
                 <div className="flex items-center justify-between text-xs font-sans text-emerald-800">
                   <span>Multi-License Bundle Savings</span>
                   <span className="font-mono font-bold">−${bundleSavings.toLocaleString()}</span>
