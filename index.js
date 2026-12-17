@@ -6276,6 +6276,11 @@ ${fontUrls}
         });
 
 
+        if (!isTrial) {
+          licenseBody += `INSTALLATION DEVICES (WORKSTATION SEATS) TERMS:\n`;
+          licenseBody += `Device seats strictly cover computers/workstations owned or directly controlled by the single named Licensee (one individual or one legal business entity). Upgrading Device Seats—including Unlimited Devices—does NOT increase, override, or expand the commercial scope or audience/unit caps of your selected Usage License(s) (e.g., a Personal Logo license with Unlimited Devices remains strictly limited to one personal/non-corporate brand, and a 10K Webviews license remains capped at 10,000 monthly pageviews). Font files may never be shared or installed on devices belonging to external clients, partner agencies, or third parties.\n\n`;
+        }
+
         licenseBody += `GENERAL RULES:\n`;
         licenseBody += `1. This license is non-transferable and belongs strictly to the buyer.\n`;
         licenseBody += `2. You may not sell, rent, sublicense, or redistribute the font files.\n`;

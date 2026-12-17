@@ -493,6 +493,9 @@ export const InlineLicenseConfigurator: React.FC<InlineLicenseConfiguratorProps>
                   )}
                 </div>
               </div>
+              <p className="text-[11px] leading-relaxed font-sans text-vintage-ink/70">
+                <strong className="text-vintage-ink font-semibold">Internal seats only.</strong> Device seats cover computers owned or controlled by a single licensee (individual or company) and <strong className="text-vintage-ink font-semibold">do not</strong> expand your selected usage limits (e.g., Personal Logo, Web traffic, or Print caps) or permit sharing font files with external clients or third parties.
+              </p>
             </div>
 
             {/* STEP 3: USAGE LICENSES */}

@@ -105,6 +105,10 @@ const QUICK_FAQS = [
     a: 'Yes — combining 3+ qualifying tiers (≥ $250 each) automatically applies 15% to 25% off, stackable with active store promo codes.'
   },
   {
+    q: 'If I add Unlimited Devices to a smaller license (like Personal Logo or 10K Webviews), does it upgrade my usage rights?',
+    a: 'No. Installation Devices strictly control how many internal computers belonging to your single organization may install the font files. Your commercial usage limits (Personal Logo scope, print units, web pageviews, social followers, etc.) remain governed by the Usage Tiers you selected, and font files cannot be shared with external clients or third parties.'
+  },
+  {
     q: 'Forgot your Buyer Dashboard password?',
     a: 'Use "Forgot Password?" on the Sign In page to receive a one-time reset code via email (up to 2 requests/day), or email bombastype@gmail.com for manual assistance.'
   }
