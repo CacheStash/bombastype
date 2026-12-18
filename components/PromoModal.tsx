@@ -127,7 +127,7 @@ const PromoModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[1100] flex items-end sm:items-center justify-center p-4 sm:p-6 bg-vintage-ink/55 backdrop-blur-[2px] animate-in fade-in duration-200 print:hidden"
+      className="fixed inset-0 z-[1100] flex items-center justify-center p-4 sm:p-6 bg-vintage-ink/55 backdrop-blur-[2px] animate-in fade-in duration-200 print:hidden"
       role="dialog"
       aria-modal="true"
       aria-labelledby="bt-promo-modal-title"
