@@ -308,6 +308,7 @@ const Checkout: React.FC = () => {
     try {
       const storedRef = localStorage.getItem('affiliate_ref') || (appliedCoupon as any)?.affiliate_code || null;
       const response = await fetch('/api/checkout', {
+        signal: AbortSignal.timeout?.(30000),
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -331,36 +332,39 @@ const Checkout: React.FC = () => {
         })
       });
 
-      const result = await response.json() as { error?: string; transactionId?: string };
-      if (!response.ok) throw new Error(result.error || "API_CHECKOUT_FAILED");
-      const serverOrderId = result.transactionId || finalOrderId;
-
-      if (subscribe) {
-        await supabase.from('fontsubscribers').upsert(
-          { email: email.toLowerCase().trim(), source: 'checkout_purchase', status: 'active' }, 
-          { onConflict: 'email' }
-        ).select();
+      const result = await response.json() as { success?: boolean; error?: string; transactionId?: string };
+      if (!response.ok || result?.success !== true || typeof result.transactionId !== 'string' || !result.transactionId.trim()) {
+        throw new Error(result?.error || 'Order confirmation unavailable.');
       }
+      const serverOrderId = result.transactionId.trim();
 
-      if (appliedCoupon && !appliedCoupon.isBuiltIn) {
-        try {
-          await supabase.rpc('increment_coupon_usage', { p_coupon_id: appliedCoupon.id });
-        } catch (_) {
-          await supabase
-            .from('coupons')
-            .update({ used_count: (appliedCoupon.used_count || 0) + 1 })
-            .eq('id', appliedCoupon.id);
-        }
-      } else if (creatorMilestone) {
-        markMilestoneClaimed(creatorMilestone.affiliateId, creatorMilestone.currentCycle, creatorMilestone.rawTier);
-      }
-      
       dispatchMachine({ type: 'SETTLEMENT_SUCCESS', orderId: serverOrderId, items: [...cart] });
       clearCart();
       setPendingPromoCode(null);
+      void (async () => {
+        if (!subscribe) return;
+        const { error } = await supabase.from('fontsubscribers').upsert(
+          { email: email.toLowerCase().trim(), source: 'checkout_purchase', status: 'active' },
+          { onConflict: 'email' }
+        ).select();
+        if (error) throw error;
+      })().catch(error => console.warn('Subscriber update', error));
+
+      void (async () => {
+        if (appliedCoupon && !appliedCoupon.isBuiltIn) {
+          const { error } = await supabase.rpc('increment_coupon_usage', { p_coupon_id: appliedCoupon.id });
+          if (error) throw error;
+        } else if (creatorMilestone) {
+          markMilestoneClaimed(creatorMilestone.affiliateId, creatorMilestone.currentCycle, creatorMilestone.rawTier);
+        }
+      })().catch(error => console.warn('Coupon usage', error));
+      return true;
     } catch (err: any) {
       dispatchMachine({ type: 'SETTLEMENT_ERROR', message: err.message });
-      alert("ERROR: " + err.message);
+      alert(paypalOrderId
+        ? 'Payment captured. Order confirmation unavailable. Do not pay again. Contact support with reference ' + paypalOrderId
+        : 'ERROR: ' + err.message);
+      return false;
     }
   };
 
@@ -810,11 +814,13 @@ const Checkout: React.FC = () => {
                         })}
                         onApprove={async (_data, actions) => {
                           const details = await actions.order?.capture();
-                          if (details?.status === "COMPLETED") {
+                          if (details?.status === "COMPLETED" && details.id) {
                             const capture = details?.purchase_units?.[0]?.payments?.captures?.[0];
                             const breakdown = capture?.seller_receivable_breakdown;
-                            await handlePurchaseSuccess(orderId, breakdown, details.id, capture?.id);
+                            if (!await handlePurchaseSuccess(orderId, breakdown, details.id, capture?.id)) return;
                             alert(`TRANSACTION SUCCESSFUL! WELCOME, ${details?.payer?.name?.given_name || 'BUYER'}.`);
+                          } else {
+                            alert('Payment could not be confirmed. Check your order before paying again.');
                           }
                         }}
                         onError={(err) => {
