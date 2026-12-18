@@ -140,7 +140,7 @@ const UserAuth = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: cleanEmail })
       });
-      const data = await res.json();
+      const data = (await res.json()) as { success?: boolean; message?: string };
       if (!mountedRef.current) return;
 
       if (!res.ok) {
@@ -193,7 +193,7 @@ const UserAuth = () => {
           newPassword: cleanNewPass
         })
       });
-      const data = await res.json();
+      const data = (await res.json()) as { success?: boolean; message?: string };
       if (!mountedRef.current) return;
 
       if (!res.ok || !data?.success) {

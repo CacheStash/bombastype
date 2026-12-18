@@ -16,6 +16,7 @@ import { AFFILIATE_MIN_PAYOUT_USD, getNextMonthlyPayoutDate } from '../../utils/
 interface AffiliateRecord {
   id: string;
   user_id: string;
+  legal_name?: string;
   affiliate_code: string;
   paypal_email: string;
   commission_rate: number;
@@ -45,6 +46,7 @@ interface CommissionRecord {
   cleared_at: string;
   status: 'pending_clearance' | 'approved' | 'paid' | 'reversed';
   paid_at?: string;
+  payout_batch_id?: string;
   payout_reference?: string;
   coupon_code?: string;
   attribution_type?: string;
@@ -281,7 +283,7 @@ const AffiliateManager: React.FC = () => {
         affiliate_id: c.affiliate_id,
         paid_at: c.paid_at || c.created_at,
         amount: 0,
-        commIds: [],
+        commIds: [] as string[],
         reference: c.payout_batch_id || c.payout_reference || 'PP-DISBURSEMENT'
       };
       existing.amount += Number(c.commission_amount || 0);

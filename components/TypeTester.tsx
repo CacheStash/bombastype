@@ -123,8 +123,8 @@ const TypeTester: React.FC<TypeTesterProps> = ({
       (Array.isArray(configAny.initialLayers) && configAny.initialLayers.length > 0
         ? configAny.initialLayers
         : null) ||
-      (Array.isArray(config.metadata?.layered_config?.layers) && config.metadata.layered_config.layers.length > 0
-        ? config.metadata.layered_config.layers
+      (Array.isArray(configAny.metadata?.layered_config?.layers) && configAny.metadata.layered_config.layers.length > 0
+        ? configAny.metadata.layered_config.layers
         : null);
 
     if (presetSource) {

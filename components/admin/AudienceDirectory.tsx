@@ -79,7 +79,14 @@ export const AudienceDirectory: React.FC = () => {
         },
         body: JSON.stringify({ email })
       });
-      const data = await res.json();
+      const data = (await res.json()) as {
+        success?: boolean;
+        message?: string;
+        email?: string;
+        code?: string;
+        resetUrl?: string;
+        expiresAt?: any;
+      };
       if (!res.ok || !data?.success) {
         setRecoveryModal({ email, error: data?.message || 'Could not generate recovery code.' });
       } else {

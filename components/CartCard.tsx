@@ -289,7 +289,7 @@ const CartCard: React.FC<CartCardProps> = ({
                           <button
                             key={preset.label}
                             type="button"
-                            onClick={() => dispatch({ type: 'APPLY_PRESET', usages: preset.usages, tiers: preset.tiers })}
+                            onClick={() => dispatch({ type: 'APPLY_PRESET', usages: preset.usages, tiers: preset.tiers as Record<string, string> })}
                             className={`p-3.5 border text-left transition-all cursor-pointer relative ${
                               isPresetActive
                                 ? 'bg-vintage-ink text-vintage-paper border-vintage-ink shadow-md'

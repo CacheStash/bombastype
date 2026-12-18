@@ -52,15 +52,19 @@ export function printSeed(id: string) {
 export function PrinterMark({ id }: { id: string }) {
   const seed = printSeed(id);
   const lobes = 5 + (seed % 8);
-  const rings = Array.from({ length: 7 }, (_, j) => {
-    const points = [];
-    for (let i = 0; i <= 180; i++) {
-      const t = (i * Math.PI) / 90;
-      const r = 20 + j * 3.6 + 5 * Math.cos(t * lobes + j * 0.14);
-      points.push((50 + r * Math.cos(t)).toFixed(1) + ',' + (50 + r * Math.sin(t)).toFixed(1));
-    }
-    return 'M' + points.join('L') + 'Z';
-  });
+  const variant = seed % 3;
+  const rings =
+    variant === 2
+      ? Array.from({ length: 7 }, (_, j) => {
+          const points = [];
+          for (let i = 0; i <= 180; i++) {
+            const t = (i * Math.PI) / 90;
+            const r = 20 + j * 3.6 + 5 * Math.cos(t * lobes + j * 0.14);
+            points.push((50 + r * Math.cos(t)).toFixed(1) + ',' + (50 + r * Math.sin(t)).toFixed(1));
+          }
+          return 'M' + points.join('L') + 'Z';
+        })
+      : null;
   return (
     <svg
       aria-hidden="true"
@@ -70,7 +74,7 @@ export function PrinterMark({ id }: { id: string }) {
       stroke="currentColor"
       strokeWidth=".65"
     >
-      {seed % 3 === 0 ? (
+      {variant === 0 ? (
         <>
           {[24, 29, 34, 39, 44].map((r) => (
             <rect
@@ -84,7 +88,7 @@ export function PrinterMark({ id }: { id: string }) {
             />
           ))}
         </>
-      ) : seed % 3 === 1 ? (
+      ) : variant === 1 ? (
         <>
           {Array.from({ length: lobes * 2 }, (_, i) => (
             <ellipse
@@ -98,7 +102,7 @@ export function PrinterMark({ id }: { id: string }) {
           ))}
         </>
       ) : (
-        <path d={rings.join('')} />
+        <path d={rings!.join('')} />
       )}
       <circle cx="50" cy="50" r="11" />
       <path d="M50 42l4 8-4 8-4-8Z" />

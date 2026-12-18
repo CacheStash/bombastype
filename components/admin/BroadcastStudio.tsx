@@ -938,7 +938,7 @@ export default function BroadcastStudio() {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
-        const json = await res.json();
+        const json = (await res.json()) as any;
         setData(json);
       }
     } catch (e) {
@@ -1154,12 +1154,18 @@ export default function BroadcastStudio() {
         })
       });
 
-      const resJson = await res.json();
+      const resJson = (await res.json()) as {
+        message?: string;
+        error?: string;
+        sentInBatch?: number;
+        remainingForCampaign?: number;
+        status?: string;
+      };
       if (!res.ok) {
         throw new Error(resJson.message || resJson.error || 'Broadcast failed');
       }
 
-      alert(`Broadcast Batch Dispatched!\n\nSent: ${resJson.sentInBatch} emails\nRemaining for Campaign: ${resJson.remainingForCampaign}\nStatus: ${resJson.status.toUpperCase()}`);
+      alert(`Broadcast Batch Dispatched!\n\nSent: ${resJson.sentInBatch} emails\nRemaining for Campaign: ${resJson.remainingForCampaign}\nStatus: ${(resJson.status || '').toUpperCase()}`);
       await fetchData();
       setActiveTab('campaigns');
     } catch (err: any) {
@@ -2413,10 +2419,8 @@ export default function BroadcastStudio() {
                                         couponMaxUses: found.max_uses,
                                         couponUrgencyText: urgency
                                       });
-                                      setCouponCode(found.code);
                                     } else {
                                       updateBlock(block.id, { couponCode: selCode });
-                                      setCouponCode(selCode);
                                     }
                                   }}
                                   className="w-full border border-vintage-ink p-2 bg-white outline-none font-bold text-xs"

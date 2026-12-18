@@ -100,10 +100,14 @@ const AffiliateLanding: React.FC = () => {
   useEffect(() => {
     // Client location auto-suggestion for country & dial code
     detectClientLocation().then((geo) => {
-      setCountry(prev => (prev === 'United States' ? geo.country : prev));
-      setPhoneCode(prev => (prev === '+1' ? geo.phoneCode : prev));
-      if (geo.stateProvince) {
-        setStateProvince(prev => (prev === 'California' ? geo.stateProvince : prev));
+      if (geo.countryName) {
+        setCountry(prev => (prev === 'United States' ? geo.countryName! : prev));
+      }
+      if (geo.dialCode) {
+        setPhoneCode(prev => (prev === '+1' ? geo.dialCode! : prev));
+      }
+      if (geo.region) {
+        setStateProvince(prev => (prev === 'California' ? geo.region! : prev));
       }
     }).catch(() => {});
     const checkAuthAndAffiliate = async () => {

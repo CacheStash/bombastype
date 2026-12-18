@@ -512,7 +512,7 @@ const Orders = () => {
         body: JSON.stringify({ orderId: order.transaction_id })
       });
 
-      const json = await res.json();
+      const json = (await res.json()) as { error?: string; sender?: string };
       if (!res.ok || json.error) throw new Error(json.error || `HTTP ${res.status}`);
 
       // Optimistically update order metadata in local state

@@ -41,8 +41,6 @@
   text-shadow:
     1px 1px #a34a272b,
     -0.7px -0.8px #fff6dc;
-  background: radial-gradient(currentColor 0.55px, transparent 0.8px) 0 0/3px 3px;
-  background-clip: text;
 }
 @media (prefers-reduced-motion: reduce) {
   .bt-mark {

@@ -143,11 +143,11 @@ async function getFontAccessToken(force = false): Promise<string> {
         failUntil = Date.now() + 5000;
         return '';
       }
-      const data = await res.json();
+      const data = (await res.json()) as { t?: string; ttl?: number };
       const ttl = typeof data.ttl === 'number' ? data.ttl : 600;
       // Kurangi 60 detik buffer dari ttl untuk mencegah kadaluarsa saat inflight
       const expiresAtLocal = Date.now() + Math.max(30, ttl - 60) * 1000;
-      cachedToken = { token: data.t, expiresAtLocal };
+      cachedToken = { token: data.t || '', expiresAtLocal };
       try {
         if (typeof sessionStorage !== 'undefined') {
           sessionStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(cachedToken));

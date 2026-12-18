@@ -146,9 +146,9 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
     ? FONT_TAGS_LIBRARY.filter(tag => tag.toLowerCase().includes(currentTagQuery.toLowerCase())).slice(0, 6)
     : [];
 
-  const activeTagList = tags
+  const activeTagList: string[] = String(tags || '')
     .split(',')
-    .map(t => t.trim())
+    .map((t: string) => t.trim())
     .filter(Boolean);
 
   const handleTagKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -803,7 +803,7 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
                     const rawText = previewSampleText || fontName || 'Sample';
                     const layerFile = existingFontFiles[layer.fontIndex] || '';
                     const projectedText = previewFontsReady[layer.fontIndex] && layerFile
-                      ? Array.from(rawText).map((ch) => projectGlyphChar(ch, layerFile)).join('')
+                      ? Array.from(String(rawText)).map((ch) => projectGlyphChar(ch, layerFile)).join('')
                       : rawText;
                     return (
                       <div

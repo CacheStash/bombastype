@@ -126,12 +126,12 @@ const UserDashboard = () => {
         </div>
         
         <nav className="grow p-6 space-y-2">
-          {[
+          {([
             { id: 'library', label: 'Purchase History', icon: Library },
             { id: 'settings', label: 'Security & Access', icon: Settings },
             { id: 'affiliate', label: 'Affiliate Portal', icon: Share2 },
             { id: 'support', label: 'Support', icon: LifeBuoy }
-          ].map((item) => {
+          ] as { id: string; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; badge?: number }[]).map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (

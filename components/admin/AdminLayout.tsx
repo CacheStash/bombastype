@@ -152,7 +152,7 @@ const AdminDashboard = () => {
     }
   };
 
-  const navItems = [
+  const navItems: { id: string; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; badge?: number }[] = [
     { id: 'stats', label: 'Dashboard Overview', icon: LayoutDashboard },
     { id: 'broadcast', label: 'Broadcast Studio', icon: Megaphone },
     { id: 'audience', label: 'Audience Directory', icon: Users },

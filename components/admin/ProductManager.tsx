@@ -217,7 +217,7 @@ const ProductManager = () => {
       });
 
       if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(errJson.error || `Download failed (${res.status})`);
       }
 

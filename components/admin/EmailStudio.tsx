@@ -144,7 +144,7 @@ export default function EmailStudio() {
         headers: { 'Authorization': `Bearer ${session.access_token}` }
       });
       if (res.ok) {
-        const data = await res.json();
+        const data = (await res.json()) as any;
         setGasPool(data);
       }
     } catch (e) {
@@ -236,7 +236,7 @@ export default function EmailStudio() {
       });
 
       if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(errJson.error || "Failed to save template");
       }
 
@@ -276,7 +276,7 @@ export default function EmailStudio() {
         })
       });
 
-      const data = await res.json();
+      const data = (await res.json()) as { success?: boolean; error?: string; sender?: string };
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Failed to dispatch test email");
       }
@@ -313,7 +313,7 @@ export default function EmailStudio() {
         body: JSON.stringify({ orderId: order.transaction_id })
       });
 
-      const json = await res.json();
+      const json = (await res.json()) as { error?: string; sender?: string };
       if (!res.ok || json.error) throw new Error(json.error || `HTTP ${res.status}`);
 
       // Optimistically update order metadata in local state

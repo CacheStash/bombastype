@@ -10,11 +10,11 @@ export interface EditableContentItem {
   id?: string;
   title: string;
   content: string;
-  page_path: string;
+  page_path?: string;
   section_id: string;
   category: string;
   sort_order: number;
-  type: string;
+  type?: string;
   updated_at?: string;
 }
 
