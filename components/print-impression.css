@@ -1,6 +1,5 @@
 .bt-plate {
-  inset: 12px;
-  mask-image: linear-gradient(#000 88%, transparent);
+  inset: 0;
   color: inherit;
 }
 .bt-mark {
@@ -11,19 +10,20 @@
   max-width: 135px;
   opacity: 0.38;
   pointer-events: none;
+  transform-origin: 62% 36%;
   transition:
-    transform 0.45s,
-    opacity 0.25s;
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s ease;
 }
 .group:is(:hover, :focus-within) .bt-mark {
-  transform: rotate(14deg);
-  opacity: 0.13;
+  transform: translate(22%, -20%) scale(3.15) rotate(18deg);
+  opacity: 0.24;
 }
 @media (prefers-reduced-motion: reduce) {
   .bt-mark {
     transition: none;
   }
-  .group:hover .bt-mark {
+  .group:is(:hover, :focus-within) .bt-mark {
     transform: none;
   }
 }
