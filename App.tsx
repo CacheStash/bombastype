@@ -12,6 +12,7 @@ import Navbar from './components/Navbar';
 import BackToTop from './components/BackToTop';
 import Footer from './components/Footer';
 import TryFreeModal from './components/TryFreeModal';
+import PromoModal from './components/PromoModal';
 import { CartProvider, useCart } from './context/CartContext';
 import { AdminProvider } from './context/AdminContext';
 import { InContextAdminBar } from './components/admin/InContextAdminBar';
@@ -345,6 +346,7 @@ const App: React.FC = () => {
               </main>
 
               <CartConfiguratorModal />
+              <PromoModal />
 
               {!isNavActive && <BackToTop />}
               {!isNavActive && (
