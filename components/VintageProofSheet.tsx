@@ -1,3 +1,4 @@
+import {PrinterMark,printSeed} from './PrintImpression';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Copy, LayoutGrid, Rows3 } from 'lucide-react';
@@ -237,6 +238,9 @@ export const VintageProofSheet: React.FC<VintageProofSheetProps> = ({
                   </div>
                 )}
 
+                <div aria-hidden="true" className={'absolute inset-0 pointer-events-none bt-plate bt-plate-'+(printSeed(String(id))%3)}>
+                  <PrinterMark id={String(id)} />
+                </div>
                 {/* Top Metadata + Admin Badge */}
                 <div className="relative z-20 flex items-start justify-between gap-2 shrink-0">
                   <div className="min-w-0">
@@ -265,7 +269,7 @@ export const VintageProofSheet: React.FC<VintageProofSheetProps> = ({
                   {loaded ? (
                     <div
                       style={{ fontFamily: fontStyle }}
-                      className="text-[4.6rem] xl:text-[5.2rem] leading-[1.05] tracking-[-0.02em] transition-all duration-300 group-hover:opacity-0 group-hover:translate-y-3"
+                      className="bt-proof-type text-[4.6rem] xl:text-[5.2rem] leading-[1.05] tracking-[-0.02em] transition-all duration-300 group-hover:opacity-0 group-hover:translate-y-3"
                     >
                       {displayAa}
                     </div>

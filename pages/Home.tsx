@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import {Impression} from '../components/PrintImpression';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from 'react-router-dom';
@@ -322,9 +323,9 @@ export default function Home() {
           {/* 1/3 Left Column: Text (Headline, Small Desc, Action Button) */}
           <div className="lg:col-span-4 xl:col-span-4 flex flex-col justify-center items-start text-left">
             {/* Headline */}
-            <h1 className="font-serif text-4xl sm:text-5xl lg:text-4xl xl:text-5xl 2xl:text-6xl text-vintage-ink tracking-tight leading-[1.08] font-bold mb-5 sm:mb-6">
+            <Impression><h1 className="font-serif text-4xl sm:text-5xl lg:text-4xl xl:text-5xl 2xl:text-6xl text-vintage-ink tracking-tight leading-[1.08] font-bold mb-5 sm:mb-6">
               Retro Refinement: Authentic Vintage & Victorian Typefaces
-            </h1>
+            </h1></Impression>
 
             {/* Small Desc */}
             <p className="text-base sm:text-lg text-vintage-ink/80 font-serif italic leading-relaxed mb-8 sm:mb-10 max-w-xl">
