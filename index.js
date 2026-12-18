@@ -6289,10 +6289,15 @@ ${fontUrls}
         licenseBody += `5. The font software remains the sole intellectual property of Bombastype.\n\n`;
 
         if (isTrial) {
-          licenseBody += `COMMERCIAL UPGRADE OFFER (15% OFF):\n`;
+          const trialSlugSource = targetFont?.name || displayFontName || '';
+          const trialFontSlug = String(trialSlugSource).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+          const upgradeUrl = trialFontSlug ? `https://bombastype.com/font/${trialFontSlug}` : `https://bombastype.com/fonts`;
+          licenseBody += `UPGRADE TO FULL COMMERCIAL VERSION:\n`;
           licenseBody += `Ready to use ${displayFontName} for client work, logos, websites, or commercial products?\n`;
-          licenseBody += `Use code TRIAL15 at checkout for 15% OFF any commercial, brand, or corporate license:\n`;
-          licenseBody += `https://bombastype.com/fonts\n\n`;
+          licenseBody += `Unlock the complete character set, OpenType features, and flexible commercial licensing\n`;
+          licenseBody += `directly on our official website — with direct foundry pricing and active store offers on site:\n`;
+          licenseBody += `${upgradeUrl}\n`;
+          licenseBody += `Explore full catalog: https://bombastype.com/fonts\n\n`;
         } else {
           licenseBody += `FONT CANVAS ACCESS (CREATOR PERKS):\n`;
           licenseBody += `Your verified commercial license unlocks VIP access to Font Canvas:\n`;
