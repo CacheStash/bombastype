@@ -2,33 +2,62 @@
   inset: 0;
   color: inherit;
 }
-.bt-mark {
+.bt-mark-svg {
   position: absolute;
-  right: 5%;
-  top: 32%;
-  width: 34%;
-  max-width: 135px;
-  opacity: 0.38;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.36;
   pointer-events: none;
-  transform-origin: 62% 36%;
-  transition:
-    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.35s ease;
+  transition: opacity 0.35s ease;
 }
-.group:is(:hover, :focus-within) .bt-mark {
-  transform: translate(22%, -20%) scale(3.15) rotate(18deg);
-  opacity: 0.24;
+.group:is(:hover, :focus-within) .bt-mark-svg {
+  opacity: 0.22;
+}
+.bt-mark-cluster {
+  transform: translate(246px, 168px) scale(1.15);
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:is(:hover, :focus-within) .bt-mark-cluster {
+  transform: translate(334px, 10px) scale(2.75) rotate(12deg);
+}
+.bt-mark-layer {
+  transform: translate(0px, 0px) rotate(0deg) scale(1);
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:is(:hover, :focus-within) .bt-mark-layer-0 {
+  transform: translate(-3px, 2px) rotate(6deg) scale(1.02);
+}
+.group:is(:hover, :focus-within) .bt-mark-layer-1 {
+  transform: translate(-7px, 5px) rotate(14deg) scale(1.07);
+}
+.group:is(:hover, :focus-within) .bt-mark-layer-2 {
+  transform: translate(-11px, 9px) rotate(23deg) scale(1.13);
+}
+.group:is(:hover, :focus-within) .bt-mark-layer-3 {
+  transform: translate(-15px, 13px) rotate(33deg) scale(1.2);
+}
+.group:is(:hover, :focus-within) .bt-mark-layer-4 {
+  transform: translate(-20px, 17px) rotate(44deg) scale(1.28);
+}
+.group:is(:hover, :focus-within) .bt-mark-core {
+  transform: translate(4px, -4px) rotate(-18deg) scale(0.92);
 }
 @media (prefers-reduced-motion: reduce) {
-  .bt-mark {
+  .bt-mark-svg,
+  .bt-mark-cluster,
+  .bt-mark-layer {
     transition: none;
   }
-  .group:is(:hover, :focus-within) .bt-mark {
+  .group:is(:hover, :focus-within) .bt-mark-cluster {
+    transform: translate(246px, 168px) scale(1.15);
+  }
+  .group:is(:hover, :focus-within) .bt-mark-layer {
     transform: none;
   }
 }
 @media (forced-colors: active) {
-  .bt-mark {
+  .bt-mark-svg {
     display: none;
   }
 }
