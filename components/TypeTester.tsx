@@ -54,14 +54,46 @@ const RasterMetricTile: React.FC<RasterMetricTileProps> = React.memo(({
     ctx.scale(dpr, dpr);
 
     const unitsPerEm = fontObj.unitsPerEm || 1000;
-    const renderSize = size * 0.75;
-    const scale = renderSize / unitsPerEm;
-    const baseline = renderSize;
-    const advanceWidth = (glyph.advanceWidth || unitsPerEm * 0.6) * scale;
-    const xOffset = Math.max(0, (size - advanceWidth) / 2);
+    const ascender =
+      fontObj.tables?.os2?.sTypoAscender ||
+      fontObj.tables?.hhea?.ascender ||
+      unitsPerEm * 0.8;
+    const descender = Math.abs(
+      fontObj.tables?.os2?.sTypoDescender ||
+      fontObj.tables?.hhea?.descender ||
+      unitsPerEm * 0.2
+    );
+    const metricSpan = Math.max(unitsPerEm, ascender + descender, 1);
 
     try {
-      const path = glyph.getPath(xOffset, baseline, renderSize);
+      // Measure actual glyph ink bbox so swashes/descenders/overhangs never clip
+      const measurePath = glyph.getPath(0, 0, unitsPerEm);
+      const bb = measurePath.getBoundingBox();
+      const inkW = Math.max(0, bb.x2 - bb.x1);
+      const inkH = Math.max(0, bb.y2 - bb.y1);
+      if (inkW === 0 && inkH === 0) return;
+
+      const pad = Math.max(2, size * 0.1);
+      const inner = Math.max(4, size - pad * 2);
+
+      // Keep consistent typographic scale for normal glyphs, auto-shrink only if ink exceeds safe box
+      const baseScale = (inner * 0.78) / metricSpan;
+      const fitScaleX = inkW > 0 ? inner / inkW : Infinity;
+      const fitScaleY = inkH > 0 ? inner / inkH : Infinity;
+      const finalScale = Math.min(baseScale, fitScaleX, fitScaleY);
+
+      // Horizontally center true ink bbox (handles negative left bearings & right overhangs)
+      const xOffset = (size - (bb.x1 + bb.x2) * finalScale) / 2;
+
+      // Start on shared typographic baseline, then clamp vertically inside [pad, size - pad]
+      const ascRatio = ascender / Math.max(1, ascender + descender);
+      let baselineY = pad + inner * ascRatio;
+      const inkTop = baselineY + bb.y1 * finalScale;
+      const inkBottom = baselineY + bb.y2 * finalScale;
+      if (inkTop < pad) baselineY += pad - inkTop;
+      if (inkBottom > size - pad) baselineY -= inkBottom - (size - pad);
+
+      const path = glyph.getPath(xOffset, baselineY, unitsPerEm * finalScale);
       ctx.fillStyle = color || '#1a1714';
       path.draw(ctx);
       ctx.fill();

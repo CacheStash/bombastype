@@ -1,5 +1,5 @@
 import { PrinterMark } from './PrintImpression';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Copy, LayoutGrid, Rows3 } from 'lucide-react';
 import { getFontSlug } from '../utils/fontCache';
@@ -21,6 +21,92 @@ interface VintageProofSheetProps {
   copiedFontId?: string | null;
   onCopyAffiliate?: (e: React.MouseEvent, fontId: string) => void;
 }
+
+let sharedMeasureCtx: CanvasRenderingContext2D | null = null;
+const getMeasureCtx = () => {
+  if (sharedMeasureCtx || typeof document === 'undefined') return sharedMeasureCtx;
+  sharedMeasureCtx = document.createElement('canvas').getContext('2d');
+  return sharedMeasureCtx;
+};
+
+const AutoFitSpecimen: React.FC<{
+  text: string;
+  fontFamily: string;
+  baseSizePx?: number;
+}> = ({ text, fontFamily, baseSizePx = 82 }) => {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [fit, setFit] = useState({
+    fontSize: baseSizePx,
+    padLeft: 0,
+    padBottom: 6,
+    padTop: 0,
+  });
+
+  useLayoutEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+
+    const recompute = () => {
+      const ctx = getMeasureCtx();
+      const rect = el.getBoundingClientRect();
+      if (!ctx || rect.width <= 0 || rect.height <= 0) return;
+
+      const base = rect.width >= 250 ? baseSizePx : Math.round(baseSizePx * 0.88);
+      ctx.font = `${base}px ${fontFamily}`;
+      const m = ctx.measureText(text);
+
+      const leftOverhang = Math.max(0, m.actualBoundingBoxLeft ?? 0);
+      const rightExtent = Math.max(m.width, m.actualBoundingBoxRight ?? m.width);
+      const inkW = Math.max(1, leftOverhang + rightExtent);
+
+      const ascent = m.actualBoundingBoxAscent ?? base * 0.78;
+      const descent = Math.max(0, m.actualBoundingBoxDescent ?? base * 0.22);
+      const inkH = Math.max(1, ascent + descent);
+
+      const availW = Math.max(80, rect.width - 10);
+      const availH = Math.max(72, rect.height - 14);
+
+      const scale = Math.min(1, availW / inkW, availH / inkH);
+      const fittedSize = Math.max(36, Math.floor(base * scale));
+
+      const padLeft = Math.ceil(leftOverhang * scale) + 2;
+      const padBottom = Math.ceil(Math.max(4, descent * scale - fittedSize * 0.12 + 4));
+      const padTop = Math.ceil(Math.max(0, ascent * scale - fittedSize * 0.85 + 2));
+
+      setFit((prev) =>
+        prev.fontSize === fittedSize &&
+        prev.padLeft === padLeft &&
+        prev.padBottom === padBottom &&
+        prev.padTop === padTop
+          ? prev
+          : { fontSize: fittedSize, padLeft, padBottom, padTop }
+      );
+    };
+
+    recompute();
+    const ro = new ResizeObserver(recompute);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text, fontFamily, baseSizePx]);
+
+  return (
+    <div ref={hostRef} className="w-full h-full flex items-end min-w-0">
+      <div
+        style={{
+          fontFamily,
+          fontSize: `${fit.fontSize}px`,
+          lineHeight: 1.05,
+          paddingLeft: `${fit.padLeft}px`,
+          paddingBottom: `${fit.padBottom}px`,
+          paddingTop: `${fit.padTop}px`,
+        }}
+        className="tracking-[-0.02em] whitespace-nowrap transition-all duration-300 group-hover:opacity-0 group-hover:translate-y-3"
+      >
+        {text}
+      </div>
+    </div>
+  );
+};
 
 const DEFAULT_PANGRAMS = [
   'Sphinx of black quartz.',
@@ -267,12 +353,7 @@ export const VintageProofSheet: React.FC<VintageProofSheetProps> = ({
                 {/* Middle / Bottom Stage: Resting Giant Aa <-> Hover Sample + Actions */}
                 <div className="relative z-10 flex-1 flex items-end mt-4 min-h-0">
                   {loaded ? (
-                    <div
-                      style={{ fontFamily: fontStyle }}
-                      className="text-[4.6rem] xl:text-[5.2rem] leading-[1.05] tracking-[-0.02em] transition-all duration-300 group-hover:opacity-0 group-hover:translate-y-3"
-                    >
-                      {displayAa}
-                    </div>
+                    <AutoFitSpecimen text={displayAa} fontFamily={fontStyle} baseSizePx={82} />
                   ) : (
                     <div
                       aria-hidden="true"
