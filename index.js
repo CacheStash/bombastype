@@ -3872,9 +3872,10 @@ ${fontUrls}
         let affiliates = [];
         let authUsers = [];
         let campaigns = [];
+        let autoPromoLog = {};
 
         if (supabaseUrl && serviceRoleKey) {
-          const [bRes, sRes, affRes, authRes, cRes] = await Promise.all([
+          const [bRes, sRes, affRes, authRes, cRes, apRes] = await Promise.all([
             fetch(`${supabaseUrl}/rest/v1/fontbuyer?select=id,email,full_name`, {
               headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` }
             }),
@@ -3888,6 +3889,9 @@ ${fontUrls}
               headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` }
             }),
             fetch(`${supabaseUrl}/rest/v1/site_settings?key=eq.broadcast_campaigns&select=value`, {
+              headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` }
+            }),
+            fetch(`${supabaseUrl}/rest/v1/site_settings?key=eq.promo_auto_dispatch_log&select=value`, {
               headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` }
             })
           ]);
@@ -3903,6 +3907,12 @@ ${fontUrls}
             const cData = await cRes.json();
             if (cData?.[0]?.value) {
               campaigns = typeof cData[0].value === 'string' ? JSON.parse(cData[0].value) : cData[0].value;
+            }
+          }
+          if (apRes.ok) {
+            const apData = await apRes.json();
+            if (apData?.[0]?.value) {
+              autoPromoLog = typeof apData[0].value === 'string' ? JSON.parse(apData[0].value) : apData[0].value;
             }
           }
         }
@@ -3949,7 +3959,8 @@ ${fontUrls}
             affiliatesCount: uniqueAffiliates.length,
             totalUniqueCount: allUniqueAudience.length
           },
-          campaigns: Array.isArray(campaigns) ? campaigns : []
+          campaigns: Array.isArray(campaigns) ? campaigns : [],
+          autoPromoLog: autoPromoLog && typeof autoPromoLog === 'object' ? autoPromoLog : {}
         }), {
           headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
         });
@@ -7199,7 +7210,12 @@ ${fontUrls}
 
         const prioritized = await getSmartPrioritizedGasAccounts(gasUrls, '', env);
         let sentCount = 0;
+        let errorCount = 0;
+        let lastError = '';
         let accIdx = 0;
+        const sentEmails = [];
+        const sentLogs = [];
+        const startedAt = new Date().toISOString();
 
         for (const [toEmail, recipientName] of recipientMap.entries()) {
           if (sentCount >= 220) break;
@@ -7250,11 +7266,88 @@ ${fontUrls}
               }),
               redirect: 'follow'
             });
-            if (gRes.ok || gRes.status === 302) sentCount++;
-          } catch (_) {}
+            if (gRes.ok || gRes.status === 302) {
+              sentCount++;
+              sentEmails.push(toEmail);
+              sentLogs.unshift({
+                email: toEmail,
+                gas: acc.email || acc.url,
+                sent_at: new Date().toISOString(),
+                status: 'delivered'
+              });
+              if (acc.email) await decrementGasQuotaCache(acc.email, env, 1);
+            } else {
+              errorCount++;
+              lastError = `HTTP ${gRes.status}`;
+            }
+          } catch (sendErr) {
+            errorCount++;
+            lastError = sendErr?.message || 'FETCH_ERROR';
+          }
         }
 
-        dispatchLog[logKey] = { sentAt: new Date().toISOString(), count: sentCount, code: promoCode, phase };
+        const finishedAt = new Date().toISOString();
+        const remainingCount = Math.max(0, recipientMap.size - sentEmails.length);
+
+        // Record into Broadcast Studio campaigns ledger so admin sees it under Campaigns & Logs
+        try {
+          let existingCampaigns = [];
+          const cRes = await fetch(`${supabaseUrl}/rest/v1/site_settings?key=eq.broadcast_campaigns&select=value`, {
+            headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` }
+          });
+          if (cRes.ok) {
+            const cRows = await cRes.json();
+            if (cRows?.[0]?.value) {
+              existingCampaigns = typeof cRows[0].value === 'string' ? JSON.parse(cRows[0].value) : cRows[0].value;
+            }
+          }
+          if (!Array.isArray(existingCampaigns)) existingCampaigns = [];
+          const autoCampaign = {
+            id: `auto-promo-${logKey}`,
+            title: `[AUTO ${phase === 'launch' ? 'LAUNCH' : 'H-3'}] ${active.name}`,
+            subject,
+            preset: 'auto_promo',
+            audience: 'all',
+            templateData: {
+              title: headline,
+              subtitle: phase === 'launch' ? 'NEW EVENT OFFER' : 'ENDING IN 3 DAYS',
+              couponCode: promoCode,
+              discountPercent: active.discountPercent,
+              validUntil: endFormatted
+            },
+            totalTarget: recipientMap.size,
+            remainingCount,
+            sentEmails,
+            sentLogs: sentLogs.slice(0, 500),
+            status: remainingCount <= 0 ? 'completed' : 'in_progress',
+            created_at: startedAt,
+            last_batch_at: finishedAt
+          };
+          const filtered = existingCampaigns.filter(c => c.id !== autoCampaign.id);
+          filtered.unshift(autoCampaign);
+          await fetch(`${supabaseUrl}/rest/v1/site_settings`, {
+            method: 'POST',
+            headers: {
+              'apikey': serviceRoleKey,
+              'Authorization': `Bearer ${serviceRoleKey}`,
+              'Content-Type': 'application/json',
+              'Prefer': 'resolution=merge-duplicates'
+            },
+            body: JSON.stringify({ key: 'broadcast_campaigns', value: JSON.stringify(filtered), updated_at: finishedAt })
+          });
+        } catch (campErr) {
+          console.error('AUTO_PROMO_CAMPAIGN_LOG_ERROR:', campErr);
+        }
+
+        dispatchLog[logKey] = {
+          sentAt: finishedAt,
+          count: sentCount,
+          totalTarget: recipientMap.size,
+          errorCount,
+          ...(lastError ? { lastError } : {}),
+          code: promoCode,
+          phase
+        };
         await fetch(`${supabaseUrl}/rest/v1/site_settings`, {
           method: 'POST',
           headers: {

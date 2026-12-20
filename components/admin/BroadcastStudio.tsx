@@ -365,10 +365,12 @@ export default function BroadcastStudio() {
     gas: { accounts: GasAccount[]; totalRemaining: number; safetyReserve: number; allowedToday: number };
     audience: { buyersCount: number; subscribersCount: number; affiliatesCount?: number; totalUniqueCount: number };
     campaigns: Campaign[];
+    autoPromoLog?: Record<string, { sentAt: string; count: number; totalTarget?: number; errorCount?: number; lastError?: string; code: string; phase: string }>;
   }>({
     gas: { accounts: [], totalRemaining: 0, safetyReserve: 15, allowedToday: 0 },
     audience: { buyersCount: 0, subscribersCount: 0, affiliatesCount: 0, totalUniqueCount: 0 },
-    campaigns: []
+    campaigns: [],
+    autoPromoLog: {}
   });
 
   // Compose State
@@ -2591,6 +2593,50 @@ export default function BroadcastStudio() {
             </div>
           </div>
 
+          <div className="border border-vintage-ink/20 p-4 bg-vintage-paper space-y-3 text-xs font-mono">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold">
+                <Calendar size={14} className="text-vintage-accent" />
+                <span>Automated Seasonal Promo Dispatch</span>
+              </div>
+              <span className="text-[11px] opacity-70">
+                Daily Cron: 02:00 UTC (09:00 WIB) &bull; Triggers: Launch Day &amp; H-3 Before End
+              </span>
+            </div>
+            {Object.keys(data.autoPromoLog || {}).length === 0 ? (
+              <div className="text-[11px] opacity-60 border-t border-vintage-ink/10 pt-2">
+                No automated seasonal promo dispatches logged yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-vintage-ink/10 border-t border-vintage-ink/10 pt-1">
+                {Object.entries(data.autoPromoLog || {})
+                  .sort((a, b) => new Date(b[1].sentAt).getTime() - new Date(a[1].sentAt).getTime())
+                  .map(([key, entry]) => (
+                    <div key={key} className="py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`px-1.5 py-0.5 text-[9px] font-bold uppercase border ${entry.phase === 'launch' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-amber-50 text-amber-900 border-amber-300'}`}>
+                          {entry.phase === 'launch' ? 'LAUNCH' : 'H-3'}
+                        </span>
+                        <span className="font-bold">{entry.code}</span>
+                        <span className="opacity-60">({key})</span>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-emerald-700 font-bold">
+                          {entry.count}{typeof entry.totalTarget === 'number' ? ` / ${entry.totalTarget}` : ''} sent
+                        </span>
+                        {entry.errorCount ? (
+                          <span className="text-red-700 font-bold">
+                            {entry.errorCount} failed{entry.lastError ? ` (${entry.lastError})` : ''}
+                          </span>
+                        ) : null}
+                        <span className="opacity-60">{new Date(entry.sentAt).toLocaleString()}</span>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+
           {data.campaigns.length === 0 ? (
             <div className="border border-vintage-ink p-12 text-center text-xs font-mono opacity-60">
               NO BROADCAST CAMPAIGNS CREATED YET. COMPOSE YOUR FIRST DISPATCH ABOVE.
@@ -2610,6 +2656,11 @@ export default function BroadcastStudio() {
                       <div>
                         <div className="flex items-center gap-3">
                           <h3 className="font-bold text-lg font-serif">{camp.title || camp.subject}</h3>
+                          {camp.preset === 'auto_promo' && (
+                            <span className="text-[9px] px-2 py-0.5 font-mono uppercase font-bold border bg-vintage-ink text-vintage-paper border-vintage-ink">
+                              Auto Cron
+                            </span>
+                          )}
                           <span className={`text-[9px] px-2 py-0.5 font-mono uppercase font-black border ${ camp.status === 'completed' ? 'bg-emerald-100 text-emerald-800 border-emerald-400' : 'bg-amber-100 text-amber-900 border-amber-400' }`}>
                             {camp.status === 'completed' ? 'Completed' : 'In Progress (Queued)'}
                           </span>
