@@ -366,11 +366,13 @@ export default function BroadcastStudio() {
     audience: { buyersCount: number; subscribersCount: number; affiliatesCount?: number; totalUniqueCount: number };
     campaigns: Campaign[];
     autoPromoLog?: Record<string, { sentAt: string; count: number; totalTarget?: number; errorCount?: number; lastError?: string; code: string; phase: string }>;
+    autoPromoStatus?: { checkedAt: string; status: string; activeName?: string; code?: string; daysLeft?: number; nextH3Date?: string; error?: string; sentCount?: number; errorCount?: number } | null;
   }>({
     gas: { accounts: [], totalRemaining: 0, safetyReserve: 15, allowedToday: 0 },
     audience: { buyersCount: 0, subscribersCount: 0, affiliatesCount: 0, totalUniqueCount: 0 },
     campaigns: [],
-    autoPromoLog: {}
+    autoPromoLog: {},
+    autoPromoStatus: null
   });
 
   // Compose State
@@ -2603,6 +2605,20 @@ export default function BroadcastStudio() {
                 Daily Cron: 02:00 UTC (09:00 WIB) &bull; Triggers: Launch Day &amp; H-3 Before End
               </span>
             </div>
+            {data.autoPromoStatus && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] border-t border-vintage-ink/10 pt-2 opacity-85">
+                <span>
+                  Last check: <strong>{new Date(data.autoPromoStatus.checkedAt).toLocaleString()}</strong> &bull; Status: <strong className="uppercase">{data.autoPromoStatus.status}</strong>
+                  {data.autoPromoStatus.activeName ? ` · ${data.autoPromoStatus.activeName}` : ''}
+                  {data.autoPromoStatus.error ? ` · Error: ${data.autoPromoStatus.error}` : ''}
+                </span>
+                {data.autoPromoStatus.nextH3Date && (
+                  <span className="text-vintage-accent font-bold">
+                    Next H-3 Auto Send: {data.autoPromoStatus.nextH3Date} (09:00 WIB)
+                  </span>
+                )}
+              </div>
+            )}
             {Object.keys(data.autoPromoLog || {}).length === 0 ? (
               <div className="text-[11px] opacity-60 border-t border-vintage-ink/10 pt-2">
                 No automated seasonal promo dispatches logged yet.

@@ -3873,9 +3873,10 @@ ${fontUrls}
         let authUsers = [];
         let campaigns = [];
         let autoPromoLog = {};
+        let autoPromoStatus = null;
 
         if (supabaseUrl && serviceRoleKey) {
-          const [bRes, sRes, affRes, authRes, cRes, apRes] = await Promise.all([
+          const [bRes, sRes, affRes, authRes, cRes, apRes, apsRes] = await Promise.all([
             fetch(`${supabaseUrl}/rest/v1/fontbuyer?select=id,email,full_name`, {
               headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` }
             }),
@@ -3892,6 +3893,9 @@ ${fontUrls}
               headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` }
             }),
             fetch(`${supabaseUrl}/rest/v1/site_settings?key=eq.promo_auto_dispatch_log&select=value`, {
+              headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` }
+            }),
+            fetch(`${supabaseUrl}/rest/v1/site_settings?key=eq.promo_auto_cron_status&select=value`, {
               headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` }
             })
           ]);
@@ -3913,6 +3917,12 @@ ${fontUrls}
             const apData = await apRes.json();
             if (apData?.[0]?.value) {
               autoPromoLog = typeof apData[0].value === 'string' ? JSON.parse(apData[0].value) : apData[0].value;
+            }
+          }
+          if (apsRes.ok) {
+            const apsData = await apsRes.json();
+            if (apsData?.[0]?.value) {
+              autoPromoStatus = typeof apsData[0].value === 'string' ? JSON.parse(apsData[0].value) : apsData[0].value;
             }
           }
         }
@@ -3960,7 +3970,8 @@ ${fontUrls}
             totalUniqueCount: allUniqueAudience.length
           },
           campaigns: Array.isArray(campaigns) ? campaigns : [],
-          autoPromoLog: autoPromoLog && typeof autoPromoLog === 'object' ? autoPromoLog : {}
+          autoPromoLog: autoPromoLog && typeof autoPromoLog === 'object' ? autoPromoLog : {},
+          autoPromoStatus: autoPromoStatus && typeof autoPromoStatus === 'object' ? autoPromoStatus : null
         }), {
           headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
         });
@@ -7150,17 +7161,50 @@ ${fontUrls}
         }
 
         const active = clusters.find(c => todayStart.getTime() >= c.start.getTime() && todayStart.getTime() <= c.end.getTime());
-        if (!active) return;
+        const saveCronStatus = async (statusObj) => {
+          try {
+            await fetch(`${supabaseUrl}/rest/v1/site_settings`, {
+              method: 'POST',
+              headers: {
+                'apikey': serviceRoleKey,
+                'Authorization': `Bearer ${serviceRoleKey}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'resolution=merge-duplicates'
+              },
+              body: JSON.stringify({
+                key: 'promo_auto_cron_status',
+                value: statusObj,
+                updated_at: new Date().toISOString()
+              })
+            });
+          } catch (_) {}
+        };
+        if (!active) {
+          await saveCronStatus({ checkedAt: new Date().toISOString(), status: 'idle_no_active_event' });
+          return;
+        }
 
         const daysSinceStart = Math.floor((todayStart.getTime() - active.start.getTime()) / DAY_MS);
         const endDayStart = makeUtc(active.end.getUTCFullYear(), active.end.getUTCMonth() + 1, active.end.getUTCDate());
         const daysLeft = Math.round((endDayStart.getTime() - todayStart.getTime()) / DAY_MS);
         const totalSpanDays = Math.round((endDayStart.getTime() - active.start.getTime()) / DAY_MS) + 1;
+        const h3Date = addUtcDays(endDayStart, -3).toISOString().slice(0, 10);
 
         let phase = null;
         if (daysSinceStart === 0) phase = 'launch';
         else if (daysLeft === 3 && totalSpanDays >= 5) phase = 'h3';
-        if (!phase) return;
+        if (!phase) {
+          await saveCronStatus({
+            checkedAt: new Date().toISOString(),
+            status: 'waiting_trigger',
+            activeId: active.id,
+            activeName: active.name,
+            code: `BT${active.codeSuffix}`,
+            daysLeft,
+            nextH3Date: h3Date
+          });
+          return;
+        }
 
         const logKey = `${active.id}:${phase}`;
         let dispatchLog = {};
@@ -7348,7 +7392,7 @@ ${fontUrls}
           code: promoCode,
           phase
         };
-        await fetch(`${supabaseUrl}/rest/v1/site_settings`, {
+        const saveLogRes = await fetch(`${supabaseUrl}/rest/v1/site_settings`, {
           method: 'POST',
           headers: {
             'apikey': serviceRoleKey,
@@ -7356,11 +7400,47 @@ ${fontUrls}
             'Content-Type': 'application/json',
             'Prefer': 'resolution=merge-duplicates'
           },
-          body: JSON.stringify({ key: 'promo_auto_dispatch_log', value: dispatchLog })
+          body: JSON.stringify({ key: 'promo_auto_dispatch_log', value: dispatchLog, updated_at: finishedAt })
+        });
+        if (!saveLogRes.ok) {
+          console.error('AUTO_PROMO_LOG_SAVE_ERROR:', saveLogRes.status, await saveLogRes.text().catch(() => ''));
+        }
+        await saveCronStatus({
+          checkedAt: finishedAt,
+          status: 'dispatched',
+          activeId: active.id,
+          activeName: active.name,
+          code: promoCode,
+          phase,
+          sentCount,
+          errorCount,
+          totalTarget: recipientMap.size,
+          ...(lastError ? { lastError } : {}),
+          nextH3Date: h3Date
         });
         console.log(`AUTO_PROMO_CRON_DONE: ${logKey} -> ${sentCount} emails sent`);
       } catch (cronErr) {
         console.error('AUTO_PROMO_CRON_ERROR:', cronErr);
+        try {
+          const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
+          const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
+          if (supabaseUrl && serviceRoleKey) {
+            await fetch(`${supabaseUrl}/rest/v1/site_settings`, {
+              method: 'POST',
+              headers: {
+                'apikey': serviceRoleKey,
+                'Authorization': `Bearer ${serviceRoleKey}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'resolution=merge-duplicates'
+              },
+              body: JSON.stringify({
+                key: 'promo_auto_cron_status',
+                value: { checkedAt: new Date().toISOString(), status: 'error', error: cronErr?.message || String(cronErr) },
+                updated_at: new Date().toISOString()
+              })
+            });
+          }
+        } catch (_) {}
       }
     })());
   },
