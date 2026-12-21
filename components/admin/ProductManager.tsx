@@ -178,24 +178,37 @@ const ProductManager = () => {
 
         if (filesToDelete.length > 0) {
           const { data: { session } } = await supabase.auth.getSession();
-          if (session) {
-            await fetch('/api/admin/delete-batch', {
-              method: 'POST',
-              headers: {
-                'Authorization': `Bearer ${session.access_token}`,
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({ fileNames: filesToDelete })
-            });
+          if (!session) {
+            throw new Error("Sesi admin habis, silakan login ulang sebelum menghapus font.");
+          }
+          const r2Res = await fetch('/api/admin/delete-batch', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${session.access_token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ fileNames: filesToDelete })
+          });
+          if (!r2Res.ok) {
+            const errBody = await r2Res.json().catch(() => ({} as any));
+            throw new Error(errBody?.error || `Gagal menghapus file dari R2 (HTTP ${r2Res.status}).`);
           }
         }
       }
 
-      const { error } = await supabase.from('fonts').delete().eq('id', id);
+      const { data: deletedRows, error } = await supabase
+        .from('fonts')
+        .delete()
+        .eq('id', id)
+        .select('id');
       if (error) throw error;
-      setFonts(fonts.filter(f => f.id !== id));
+      if (!deletedRows || deletedRows.length === 0) {
+        throw new Error("Font tidak terhapus dari Supabase (0 baris terpengaruh — cek sesi atau izin admin).");
+      }
+
+      setFonts(prev => prev.filter(f => f.id !== id));
       setSelectedFontIds(prev => prev.filter(x => x !== id));
-      alert("Font berhasil dihapus beserta asetnya.");
+      alert("Font berhasil dihapus dari Supabase beserta aset R2-nya.");
     } catch (err: any) { 
       alert("Error: " + err.message); 
     }

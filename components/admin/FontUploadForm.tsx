@@ -246,22 +246,33 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
   }, [isLayered, existingFontFiles]);
 
   // Drag and drop reordering untuk Preview Images
-  const deleteFromR2 = async (fileName: string) => {
-    if (!fileName || (/^[a-zA-Z0-9_-]{25,}$/.test(fileName) && !fileName.includes('.'))) return;
+  const deleteFromR2 = async (fileName: string): Promise<boolean> => {
+    if (!fileName || (/^[a-zA-Z0-9_-]{25,}$/.test(fileName) && !fileName.includes('.'))) return true;
 
-  try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
-    await fetch(`/api/admin/delete/${encodeURIComponent(fileName)}`, {
-      method: 'DELETE',
-      headers: {
-        'Authorization': `Bearer ${session.access_token}`
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        alert("Sesi admin habis, silakan login ulang sebelum menghapus file font.");
+        return false;
       }
-    });
-  } catch (err) {
-    console.error("Gagal menghapus file dari R2:", err);
-  }
-};
+      const res = await fetch(`/api/admin/delete/${encodeURIComponent(fileName)}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`
+        }
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({} as any));
+        alert(errBody?.error || `Gagal menghapus file dari R2 (HTTP ${res.status}).`);
+        return false;
+      }
+      return true;
+    } catch (err: any) {
+      console.error("Gagal menghapus file dari R2:", err);
+      alert("Gagal menghapus file dari R2: " + (err?.message || "Unknown error"));
+      return false;
+    }
+  };
 
   // Drag and drop reordering untuk Preview Images
   const handleDragStart = (index: number) => setDraggedImgIndex(index);
@@ -356,10 +367,23 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
 
   const removeExistingFont = async (index: number) => {
     const fileToRemove = existingFontFiles[index];
-    if (fileToRemove) {
-      await deleteFromR2(fileToRemove);
+    if (!fileToRemove) return;
+
+    const deleted = await deleteFromR2(fileToRemove);
+    if (!deleted) return;
+
+    const nextFiles = existingFontFiles.filter((_, i) => i !== index);
+    if (initialData?.id) {
+      const { data: updatedRows, error: dbError } = await supabase
+        .from('fonts')
+        .update({ font_files: nextFiles })
+        .eq('id', initialData.id)
+        .select('id');
+      if (dbError || !updatedRows || updatedRows.length === 0) {
+        alert("File terhapus dari R2, tetapi gagal memperbarui database Supabase: " + (dbError?.message || "0 baris terpengaruh."));
+      }
     }
-    setExistingFontFiles(prev => prev.filter((_, i) => i !== index));
+    setExistingFontFiles(nextFiles);
   };
 
   const toggleLayerIndex = (idx: number) => {
@@ -498,8 +522,15 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
       };
 
       if (initialData?.id) {
-        const { error: dbError } = await supabase.from('fonts').update(payload).eq('id', initialData.id);
+        const { data: updatedRows, error: dbError } = await supabase
+          .from('fonts')
+          .update(payload)
+          .eq('id', initialData.id)
+          .select('id');
         if (dbError) throw dbError;
+        if (!updatedRows || updatedRows.length === 0) {
+          throw new Error("Font tidak terupdate di Supabase (0 baris terpengaruh — cek sesi atau izin admin).");
+        }
         dispatchUpload({ type: 'SAVE_SUCCESS' });
         alert("Font berhasil diupdate!");
       } else {
