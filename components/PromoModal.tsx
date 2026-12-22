@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { Tag, Check, Copy, X, ArrowRight } from 'lucide-react';
 import { getActiveStorePromo } from '../utils/promoSchedule';
 import { useCart } from '../context/CartContext';
+import { useAdmin } from '../context/AdminContext';
 
 const SESSION_SEEN_KEY = 'bt_promo_modal_seen';
 export const PROMO_MODAL_EVENT = 'bt:promo-modal-state';
@@ -61,6 +62,7 @@ export function shouldDeferStickyPromoBar(pathname: string, hasAppliedPromo: boo
  */
 const PromoModal: React.FC = () => {
   const { pathname } = useLocation();
+  const { isAdmin } = useAdmin();
   const { setPendingPromoCode, pendingPromoCode } = useCart();
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -69,7 +71,7 @@ const PromoModal: React.FC = () => {
   const isApplied = Boolean(pendingPromoCode);
 
   useEffect(() => {
-    if (isApplied || !isPromoModalEligibleRoute(pathname) || hasSeenPromoModal()) {
+    if (isAdmin || isApplied || !isPromoModalEligibleRoute(pathname) || hasSeenPromoModal()) {
       setIsOpen(false);
       emitPromoModalState(false);
       return;
@@ -90,7 +92,7 @@ const PromoModal: React.FC = () => {
     return () => {
       window.clearTimeout(timer);
     };
-  }, [pathname, isApplied]);
+  }, [pathname, isApplied, isAdmin]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -123,7 +125,7 @@ const PromoModal: React.FC = () => {
     }, 450);
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || isAdmin) return null;
 
   return (
     <div

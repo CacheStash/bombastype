@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { Tag, Check, Copy, X } from 'lucide-react';
 import { getActiveStorePromo } from '../utils/promoSchedule';
 import { useCart } from '../context/CartContext';
+import { useAdmin } from '../context/AdminContext';
 import { PROMO_MODAL_EVENT, shouldDeferStickyPromoBar } from './PromoModal';
 
 /**
@@ -13,6 +14,7 @@ import { PROMO_MODAL_EVENT, shouldDeferStickyPromoBar } from './PromoModal';
  */
 const StickyPromoBar: React.FC = () => {
   const { pathname } = useLocation();
+  const { isAdmin } = useAdmin();
   const { setPendingPromoCode, pendingPromoCode } = useCart();
   const [dismissed, setDismissed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -76,7 +78,7 @@ const StickyPromoBar: React.FC = () => {
     pathname.startsWith('/user/dashboard') ||
     pathname.startsWith('/user/receipt');
 
-  if (dismissed || isHiddenRoute) return null;
+  if (dismissed || isHiddenRoute || isAdmin) return null;
 
   const isApplied = Boolean(pendingPromoCode);
   const shouldCollapse =
