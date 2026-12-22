@@ -2181,6 +2181,7 @@ export default function BroadcastStudio() {
                   BombasType Typography Studio
                 </div>
                 <div>You are receiving this communication as an esteemed patron or subscriber.</div>
+                    <div className="text-[10px] opacity-75 mt-1">Unsubscribe link auto-inserted per recipient · Free trials require active subscription</div>
               </div>
             </div>
           </div>
@@ -3213,6 +3214,7 @@ export default function BroadcastStudio() {
                       BombasType Typography Studio
                     </div>
                     <div>You are receiving this communication as an esteemed patron or subscriber.</div>
+                    <div className="text-[10px] opacity-75 mt-1">Unsubscribe link auto-inserted per recipient · Free trials require active subscription</div>
                   </div>
                 </div>
               </div>

@@ -1557,6 +1557,90 @@ function generateCouponEmailHtml({ buyerEmail, buyerName, couponCode, discountTe
 </html>`;
 }
 
+// --- UNSUBSCRIBE / RESUBSCRIBE HMAC HELPERS (0 GAS Quota, Zero SQL Migration) ---
+async function signEmailAction(email, action, env) {
+  const secret = String(env.SUPABASE_SERVICE_ROLE_KEY || env.HMAC_SECRET || 'bt-unsub-key');
+  const norm = String(email || '').trim().toLowerCase();
+  const data = new TextEncoder().encode(`${action}:${norm}`);
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sigBuf = await crypto.subtle.sign('HMAC', key, data);
+  return Array.from(new Uint8Array(sigBuf)).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+
+async function isValidEmailActionSig(email, action, sig, env) {
+  if (!email || !sig) return false;
+  const expected = await signEmailAction(email, action, env);
+  if (expected.length !== sig.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ sig.charCodeAt(i);
+  return diff === 0;
+}
+
+async function isEmailUnsubscribed(email, env) {
+  const norm = String(email || '').trim().toLowerCase();
+  const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
+  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!norm || !supabaseUrl || !serviceRoleKey) return false;
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/fontsubscribers?email=eq.${encodeURIComponent(norm)}&status=eq.unsubscribed&select=email`,
+      { headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` } }
+    );
+    if (!res.ok) return false;
+    const rows = await res.json();
+    return Array.isArray(rows) && rows.length > 0;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function getUnsubscribedEmailSet(env) {
+  const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
+  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceRoleKey) return new Set();
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/fontsubscribers?status=eq.unsubscribed&select=email`,
+      { headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` } }
+    );
+    if (!res.ok) return new Set();
+    const rows = await res.json();
+    return new Set((rows || []).map((r) => String(r.email || '').trim().toLowerCase()).filter(Boolean));
+  } catch (_) {
+    return new Set();
+  }
+}
+
+async function buildEmailActionUrl(baseUrl, action, email, env) {
+  const norm = String(email || '').trim().toLowerCase();
+  const sig = await signEmailAction(norm, action, env);
+  const cleanBase = String(baseUrl || 'https://bombastype.com').replace(/\/+$/, '');
+  return `${cleanBase}/api/${action}?e=${encodeURIComponent(norm)}&sig=${sig}`;
+}
+
+function renderSubscriptionHtmlPage({ title, heading, body, ctaLabel, ctaHref }) {
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title} | BombasType</title></head>
+<body style="margin:0;padding:40px 20px;background:#f7eed8;color:#2c241a;font-family:Georgia,serif;">
+  <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #2c241a;padding:36px 32px;text-align:center;">
+    <div style="font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#8b261d;margin-bottom:10px;">BombasType Foundry</div>
+    <h1 style="font-size:22px;margin:0 0 12px 0;font-weight:700;">${heading}</h1>
+    <p style="font-size:14px;line-height:1.65;color:#4a3f33;margin:0 0 24px 0;">${body}</p>
+    ${ctaHref && ctaLabel ? `<a href="${ctaHref}" style="display:inline-block;padding:12px 24px;background:#2c241a;color:#f7eed8;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;font-family:sans-serif;">${ctaLabel}</a>` : ''}
+    <div style="margin-top:24px;font-size:11px;color:#6b5c4d;font-family:sans-serif;">
+      <a href="https://bombastype.com" style="color:#2c241a;text-decoration:underline;">Back to bombastype.com</a>
+    </div>
+  </div>
+</body></html>`;
+}
+
 function generateBroadcastEmailHtml({ preset, title, subtitle, bodyText, bannerUrl, buttonText, buttonUrl, couponCode, blocks = [], baseUrl }) {
   const siteUrl = baseUrl || "https://bombastype.com";
   const mainTitle = title || "Studio Dispatch";
@@ -1716,7 +1800,11 @@ function generateBroadcastEmailHtml({ preset, title, subtitle, bodyText, bannerU
               <div style="margin-top: 8px;">
                 <a href="${siteUrl}" style="color: #2c241a; font-weight: 700; text-decoration: underline;">Visit Website</a> &bull; 
                 <a href="${siteUrl}/license" style="color: #2c241a; font-weight: 700; text-decoration: underline;">License Policy</a> &bull;
-                <a href="${siteUrl}/canvas" style="color: #2c241a; font-weight: 700; text-decoration: underline;">FontCanvas</a>
+                <a href="${siteUrl}/canvas" style="color: #2c241a; font-weight: 700; text-decoration: underline;">FontCanvas</a> &bull;
+                <a href="{{UNSUBSCRIBE_URL}}" style="color: #6b5c4d; font-weight: 700; text-decoration: underline;">Unsubscribe</a>
+              </div>
+              <div style="margin-top: 6px; font-size: 10px; color: #7c6d5c;">
+                Free trial downloads &amp; re-downloads require an active subscription. Commercial licenses are never affected.
               </div>
             </td>
           </tr>
@@ -2890,6 +2978,57 @@ ${fontUrls}
       }
     }
 
+    // --- PUBLIC UNSUBSCRIBE / RESUBSCRIBE ENDPOINTS (0 GAS Quota) ---
+    if ((url.pathname === '/api/unsubscribe' || url.pathname === '/api/resubscribe') && (request.method === 'GET' || request.method === 'POST')) {
+      const action = url.pathname === '/api/unsubscribe' ? 'unsubscribe' : 'resubscribe';
+      const email = (url.searchParams.get('e') || '').trim().toLowerCase();
+      const sig = (url.searchParams.get('sig') || '').trim().toLowerCase();
+      if (!(await isValidEmailActionSig(email, action, sig, env))) {
+        return new Response(renderSubscriptionHtmlPage({
+          title: 'Invalid Link',
+          heading: 'Invalid or Expired Link',
+          body: 'This link could not be verified. Please use the link from your latest email.',
+          ctaLabel: 'Visit Store',
+          ctaHref: 'https://bombastype.com'
+        }), { status: 403, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+      const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
+      const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
+      const nextStatus = action === 'unsubscribe' ? 'unsubscribed' : 'active';
+      // Never delete subscriber records — preserve full audience history and flip status only
+      const patchRes = await fetch(`${supabaseUrl}/rest/v1/fontsubscribers?email=eq.${encodeURIComponent(email)}`, {
+        method: 'PATCH',
+        headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify({ status: nextStatus })
+      });
+      const updatedRows = patchRes.ok ? await patchRes.json().catch(() => []) : [];
+      if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+        await fetch(`${supabaseUrl}/rest/v1/fontsubscribers`, {
+          method: 'POST',
+          headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+          body: JSON.stringify({ email, status: nextStatus })
+        });
+      }
+      const baseUrl = env.BASE_URL || 'https://bombastype.com';
+      if (action === 'unsubscribe') {
+        const resubUrl = await buildEmailActionUrl(baseUrl, 'resubscribe', email, env);
+        return new Response(renderSubscriptionHtmlPage({
+          title: 'Unsubscribed',
+          heading: 'You Are Unsubscribed',
+          body: `<strong>${email}</strong> will no longer receive release announcements or promotional emails from BombasType.<br><br>Note: Paid commercial font downloads remain available forever. Free trial downloads and re-downloads require an active mailing list subscription.`,
+          ctaLabel: 'Re-subscribe Anytime',
+          ctaHref: resubUrl
+        }), { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+      }
+      return new Response(renderSubscriptionHtmlPage({
+        title: 'Re-subscribed',
+        heading: 'Welcome Back!',
+        body: `<strong>${email}</strong> is now re-subscribed to BombasType updates. You can now claim new free trial fonts and re-download your trial files from your vault.`,
+        ctaLabel: 'Browse Fonts',
+        ctaHref: `${baseUrl}/fonts`
+      }), { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    }
+
     // --- 6. API Checkout & Trial (The Resetter Logic) ---
     if ((url.pathname.startsWith('/api/checkout') || url.pathname.startsWith('/api/claim-trial')) && request.method === 'POST') {
       try {
@@ -3133,6 +3272,14 @@ ${fontUrls}
           : [fontId || metadata?.font_id || metadata?.cart_items?.[0]?.id];
         
         if (type === 'trial' || (items.length > 0 && items.some(i => i.price === 0))) {
+          if (await isEmailUnsubscribed(normalizedEmail, env)) {
+            const resubUrl = await buildEmailActionUrl(env.BASE_URL || 'https://bombastype.com', 'resubscribe', normalizedEmail, env);
+            return new Response(JSON.stringify({
+              error: "TRIAL_REQUIRES_SUBSCRIPTION",
+              message: "Your email is currently unsubscribed. Please re-subscribe to claim free trial fonts.",
+              resubscribeUrl: resubUrl
+            }), { status: 403, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+          }
           const trialCheckRes = await fetch(
             `${supabaseUrl}/rest/v1/font_history?user_id=eq.${targetUserId}&download_type=eq.trial&font_id=in.(${checkIds.filter(id => !!id).join(',')})&select=id`,
             { headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` } }
@@ -4210,14 +4357,18 @@ ${fontUrls}
           baseUrl: env.BASE_URL || "https://bombastype.com"
         });
 
-        // 4. Send emails via GAS with round-robin / load-balancing
+        // 4. Send emails via GAS with round-robin / load-balancing (skip unsubscribed for non-single sends)
+        const unsubscribedSet = audience === 'single' ? new Set() : await getUnsubscribedEmailSet(env);
+        const filteredBatchEmails = batchEmails.filter((em) => !unsubscribedSet.has(String(em || '').trim().toLowerCase()));
         const activeAccounts = accounts.filter(a => a.quota > 0);
         const newlySentLogs = [];
         let accountIdx = 0;
 
-        for (const recipient of batchEmails) {
+        for (const recipient of filteredBatchEmails) {
           const currentAcc = activeAccounts[accountIdx % activeAccounts.length];
           accountIdx++;
+          const unsubUrl = await buildEmailActionUrl(env.BASE_URL || "https://bombastype.com", "unsubscribe", recipient, env);
+          const personalizedHtmlBody = htmlBody.replace(/\{\{UNSUBSCRIBE_URL\}\}/g, unsubUrl);
 
           const payload = {
             token: "$emogaAm4n_",
@@ -4225,7 +4376,7 @@ ${fontUrls}
             email: recipient,
             name: recipientName || "Creator",
             subject,
-            htmlBody,
+            htmlBody: personalizedHtmlBody,
             sender_name: "BombasType"
           };
 
@@ -6117,6 +6268,27 @@ ${fontUrls}
                         fontFile.toLowerCase().includes('trial') ||
                         fontFile.toLowerCase().includes('demo') ||
                         (targetFont?.trial_file_url && fontFile.toLowerCase() === targetFont.trial_file_url.toLowerCase());
+
+        // Trial gate: unsubscribed emails cannot download/re-download FREE trials until re-subscribed.
+        // Commercial PAID licenses are NEVER blocked.
+        if (isTrial && buyerEmail && (await isEmailUnsubscribed(buyerEmail, env))) {
+          const resubUrl = await buildEmailActionUrl(env.BASE_URL || 'https://bombastype.com', 'resubscribe', buyerEmail, env);
+          const acceptHeader = (request.headers.get('Accept') || '').toLowerCase();
+          if (acceptHeader.includes('text/html')) {
+            return new Response(renderSubscriptionHtmlPage({
+              title: 'Subscription Required',
+              heading: 'Re-subscribe for Free Trials',
+              body: `Free trial downloads and re-downloads require an active mailing list subscription for <strong>${buyerEmail}</strong>. Your paid commercial licenses are never affected.`,
+              ctaLabel: 'Re-subscribe & Unlock Trials',
+              ctaHref: resubUrl
+            }), { status: 403, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+          }
+          return new Response(JSON.stringify({
+            error: "TRIAL_REQUIRES_SUBSCRIPTION",
+            message: "Free trial downloads require an active mailing list subscription. Please re-subscribe to download.",
+            resubscribeUrl: resubUrl
+          }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+        }
 
         // 4. SELEKSI FILE: PROTEKSI KETAT ANTI-LEAK FULL VERSION PADA TRIAL & SINGLE-STYLE
         const isSingleStyleOrder = !isTrial && Boolean(txData?.metadata?.is_single_style && txData?.metadata?.selected_style_file);
