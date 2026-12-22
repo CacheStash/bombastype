@@ -405,8 +405,9 @@ export default function BroadcastStudio() {
   }, [selectedLog]);
 
   // Font Selection State for Typeface Presets
-  const [fontsList, setFontsList] = useState<Array<{ id: string; name: string; slug?: string }>>([]);
+  const [fontsList, setFontsList] = useState<Array<{ id: string; name: string; slug?: string; preview_images?: string[] }>>([]);
   const [selectedFontName, setSelectedFontName] = useState('');
+  const [selectedFontNames, setSelectedFontNames] = useState<string[]>([]);
   const [fontSearch, setFontSearch] = useState('');
 
   // Database Coupons State (Integrated with Supabase 'coupons' table)
@@ -956,7 +957,7 @@ export default function BroadcastStudio() {
     try {
       const { data, error } = await supabase
         .from('fonts')
-        .select('id, name, created_at')
+        .select('id, name, created_at, preview_images')
         .order('created_at', { ascending: false });
       if (error) {
         console.error('Failed fetching fonts list:', error);
@@ -968,50 +969,126 @@ export default function BroadcastStudio() {
     }
   };
 
-  const handleSelectFont = (fontName: string) => {
-    setSelectedFontName(fontName);
-    if (!fontName) return;
+  const resolveFontCoverUrl = (raw?: string) => {
+    const v = String(raw || '').trim();
+    if (!v) return '';
+    if (/^https?:\/\//i.test(v)) return v;
+    return `https://bombastype.com/api/images/${encodeURIComponent(v)}`;
+  };
 
-    const isRelease = selectedPreset === 'new_release';
-    const isUpdate = selectedPreset === 'update_typeface';
+  const toFontSlug = (name: string) =>
+    String(name || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+  const formatFontList = (names: string[]) => {
+    if (names.length === 0) return '';
+    if (names.length === 1) return names[0];
+    if (names.length === 2) return `${names[0]} & ${names[1]}`;
+    return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
+  };
+
+  const applyFontSelectionToBlocks = (nextNames: string[], presetId: string) => {
+    const isRelease = presetId === 'new_release';
+    const isUpdate = presetId === 'update_typeface';
+    if (!isRelease && !isUpdate) return;
+
+    const cleanNames = nextNames.filter(Boolean);
+    setSelectedFontNames(cleanNames);
+    setSelectedFontName(cleanNames[0] || '');
+
+    if (cleanNames.length === 0) return;
+
+    const isMulti = cleanNames.length > 1;
+    const joinedNames = formatFontList(cleanNames);
 
     if (isRelease) {
-      setCampaignTitle(`${fontName} - Release`);
-    } else if (isUpdate) {
-      setCampaignTitle(`${fontName} - Update`);
+      setCampaignTitle(`${joinedNames} - Release`);
+      setSubject(isMulti ? `NEW TYPEFACE RELEASES: ${joinedNames}` : `NEW TYPEFACE RELEASE: ${joinedNames}`);
+    } else {
+      setCampaignTitle(`${joinedNames} - Update`);
+      setSubject(isMulti ? `TYPEFACE UPDATES: ${joinedNames}` : `TYPEFACE UPDATE: ${joinedNames}`);
     }
 
-    const currentPresetObj = PRESETS.find(p => p.id === selectedPreset);
-    if (!currentPresetObj) return;
+    setBlocks((prev) => {
+      const nonAutoBlocks = prev.filter(
+        (b) => b.type !== 'button' && !String(b.id || '').startsWith('blk_img_auto_')
+      );
+      const now = Date.now();
+      const updated = nonAutoBlocks.map((b) => {
+        if (b.type === 'heading') {
+          return {
+            ...b,
+            title: isRelease
+              ? (isMulti ? `NEW TYPEFACE RELEASES: ${joinedNames}` : `NEW TYPEFACE RELEASE: ${joinedNames}`)
+              : (isMulti ? `TYPEFACE UPDATES: ${joinedNames}` : `TYPEFACE UPDATE: ${joinedNames}`),
+            subtitle: isRelease
+              ? (isMulti ? `${cleanNames.length} New Display & Editorial Typeface Systems` : 'Contemporary Display & Editorial Typeface System')
+              : (isMulti ? `Updates & Refinements for ${cleanNames.length} Typefaces` : 'Expanded Glyph Set, Kerning Refinements & Bug Fixes'),
+          };
+        }
+        if (b.type === 'text') {
+          return {
+            ...b,
+            text: isRelease
+              ? (isMulti
+                  ? `We are excited to introduce ${cleanNames.length} new typeface releases: ${joinedNames}. Crafted with precision geometry, extensive OpenType features, and expressive stylistic alternates ready for high-impact visual identity projects.`
+                  : `We are excited to introduce our latest typeface release, ${joinedNames}. Crafted with precision geometry, extensive OpenType features, expressive stylistic alternates, and variable axes ready for high-impact visual identity projects.`)
+              : (isMulti
+                  ? `We have released important updates for ${joinedNames}. These updates include refined kerning pairs, expanded language support, new stylistic ligatures, and structural outline optimizations for enhanced display rendering.`
+                  : `We have released an important update for ${joinedNames}. This update includes refined kerning pairs, expanded language support, new stylistic ligatures, and structural outline optimizations for enhanced display rendering.`),
+          };
+        }
+        return b;
+      });
 
-    const replaceToken = (text: string, templateFallback: string) => {
-      if (text.includes('[FONT_NAME]')) {
-        return text.replace(/\[FONT_NAME\]/g, fontName);
-      }
-      if (selectedFontName && text.includes(selectedFontName)) {
-        return text.split(selectedFontName).join(fontName);
-      }
-      return templateFallback.replace(/\[FONT_NAME\]/g, fontName);
-    };
+      const coverBlocks: BroadcastBlock[] = cleanNames
+        .map((n, idx) => {
+          const match = fontsList.find((f) => f.name === n);
+          const firstPreview = Array.isArray(match?.preview_images) ? match.preview_images[0] : '';
+          const coverUrl = resolveFontCoverUrl(firstPreview);
+          if (!coverUrl) return null;
+          return {
+            id: `blk_img_auto_${now}_${idx}`,
+            type: 'image' as const,
+            imageUrl: coverUrl,
+            imageCaption: n,
+          };
+        })
+        .filter(Boolean) as BroadcastBlock[];
 
-    setSubject(prev => replaceToken(prev, currentPresetObj.subject));
+      const ctaButtons: BroadcastBlock[] = isMulti
+        ? cleanNames.map((n, idx) => ({
+            id: `blk_btn_${now}_${idx}`,
+            type: 'button',
+            buttonText: `EXPLORE ${n.toUpperCase()}`,
+            buttonUrl: `https://bombastype.com/font/${toFontSlug(n)}`,
+          }))
+        : [{
+            id: `blk_btn_${now}_0`,
+            type: 'button',
+            buttonText: isRelease ? 'TEST & BUY LICENSE' : 'DOWNLOAD UPDATED VERSION',
+            buttonUrl: `https://bombastype.com/font/${toFontSlug(cleanNames[0])}`,
+          }];
 
-    // Update tokens across blocks
-    setBlocks(prev => prev.map(b => {
-      const replacer = (val?: string) => {
-        if (!val) return val;
-        if (val.includes('[FONT_NAME]')) return val.replace(/\[FONT_NAME\]/g, fontName);
-        if (selectedFontName && val.includes(selectedFontName)) return val.split(selectedFontName).join(fontName);
-        return val;
-      };
-      return {
-        ...b,
-        title: replacer(b.title),
-        subtitle: replacer(b.subtitle),
-        text: replacer(b.text),
-        buttonText: replacer(b.buttonText)
-      };
-    }));
+      const headingIdx = updated.findIndex((b) => b.type === 'heading');
+      const withCovers = headingIdx >= 0
+        ? [...updated.slice(0, headingIdx + 1), ...coverBlocks, ...updated.slice(headingIdx + 1)]
+        : [...coverBlocks, ...updated];
+
+      return [...withCovers, ...ctaButtons];
+    });
+  };
+
+  const handleToggleFontSelection = (fontName: string) => {
+    const exists = selectedFontNames.includes(fontName);
+    const nextNames = exists
+      ? selectedFontNames.filter((n) => n !== fontName)
+      : [...selectedFontNames, fontName];
+    if (nextNames.length === 0) {
+      setSelectedFontNames([]);
+      setSelectedFontName('');
+      return;
+    }
+    applyFontSelectionToBlocks(nextNames, selectedPreset);
   };
 
   const handleApplyPreset = (presetId: string) => {
@@ -1026,7 +1103,14 @@ export default function BroadcastStudio() {
 
     let subj = p.subject;
 
-    if ((isRelease || isUpdate) && selectedFontName) {
+    if ((isRelease || isUpdate) && selectedFontNames.length > 0) {
+      const joined = formatFontList(selectedFontNames);
+      const isMulti = selectedFontNames.length > 1;
+      subj = isRelease
+        ? (isMulti ? `NEW TYPEFACE RELEASES: ${joined}` : `NEW TYPEFACE RELEASE: ${joined}`)
+        : (isMulti ? `TYPEFACE UPDATES: ${joined}` : `TYPEFACE UPDATE: ${joined}`);
+      setCampaignTitle(isRelease ? `${joined} - Release` : `${joined} - Update`);
+    } else if ((isRelease || isUpdate) && selectedFontName) {
       subj = subj.replace(/\[FONT_NAME\]/g, selectedFontName);
       setCampaignTitle(isRelease ? `${selectedFontName} - Release` : `${selectedFontName} - Update`);
     } else if (isRelease || isUpdate) {
@@ -1083,6 +1167,9 @@ export default function BroadcastStudio() {
     }
 
     setBlocks(presetBlocks);
+    if ((isRelease || isUpdate) && selectedFontNames.length > 0) {
+      window.setTimeout(() => applyFontSelectionToBlocks(selectedFontNames, presetId), 0);
+    }
   };
 
   const getTargetAudienceCount = () => {
@@ -1371,16 +1458,27 @@ export default function BroadcastStudio() {
             </select>
           </div>
 
-          {/* 3. TYPEFACE SELECTOR (FOR RELEASE & UPDATE PRESETS) */}
+          {/* 3. TYPEFACE SELECTOR (SINGLE OR MULTI-FONT RELEASE & UPDATE) */}
           {(selectedPreset === 'new_release' || selectedPreset === 'update_typeface') && (
             <div className="border border-vintage-ink p-5 bg-vintage-accent/5 space-y-3 font-mono">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs uppercase tracking-widest font-black flex items-center gap-2">
-                  <Sparkles size={14} className="text-vintage-accent" /> Select Target Typeface
+                  <Sparkles size={14} className="text-vintage-accent" /> Select Target Typeface (1 or Multiple)
                 </label>
-                <span className="text-[10px] opacity-70">
-                  {fontsList.length} Specimens Loaded (Recent First)
-                </span>
+                <div className="flex items-center gap-3">
+                  {selectedFontNames.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => { setSelectedFontNames([]); setSelectedFontName(''); }}
+                      className="text-[10px] font-bold uppercase text-red-700 hover:underline cursor-pointer"
+                    >
+                      Clear ({selectedFontNames.length})
+                    </button>
+                  )}
+                  <span className="text-[10px] opacity-70">
+                    {fontsList.length} Specimens Loaded (Recent First)
+                  </span>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1406,30 +1504,67 @@ export default function BroadcastStudio() {
 
                 <div>
                   <select
-                    value={selectedFontName}
-                    onChange={(e) => handleSelectFont(e.target.value)}
+                    value=""
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val && !selectedFontNames.includes(val)) {
+                        applyFontSelectionToBlocks([...selectedFontNames, val], selectedPreset);
+                      }
+                      e.target.value = '';
+                    }}
                     className="w-full border border-vintage-ink p-2 text-xs uppercase font-mono bg-vintage-paper outline-none cursor-pointer font-bold"
                   >
-                    <option value="">-- Choose Typeface --</option>
+                    <option value="">+ Add Typeface from Database...</option>
                     {fontsList
                       .filter(f => !fontSearch || f.name.toLowerCase().includes(fontSearch.toLowerCase().trim()))
                       .map(f => (
-                        <option key={f.id} value={f.name}>
-                          {f.name}
+                        <option key={f.id} value={f.name} disabled={selectedFontNames.includes(f.name)}>
+                          {selectedFontNames.includes(f.name) ? `✓ ${f.name}` : f.name}
                         </option>
                       ))}
                   </select>
                 </div>
               </div>
 
-              {selectedFontName ? (
-                <div className="flex items-center gap-2 text-[10px] font-bold text-vintage-ink border border-vintage-ink/40 bg-vintage-ink/5 p-2">
-                  <Check size={12} />
-                  <span>Selected: <strong>{selectedFontName}</strong> — Campaign reference & [FONT_NAME] tokens automatically populated</span>
+              {/* Quick Multi-Select Pills (Click to Toggle 1, 2, or More Fonts) */}
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pt-1">
+                {fontsList
+                  .filter(f => !fontSearch || f.name.toLowerCase().includes(fontSearch.toLowerCase().trim()))
+                  .slice(0, 24)
+                  .map(f => {
+                    const active = selectedFontNames.includes(f.name);
+                    return (
+                      <button
+                        key={`pill-${f.id}`}
+                        type="button"
+                        onClick={() => handleToggleFontSelection(f.name)}
+                        className={`px-2.5 py-1 text-[10px] font-mono font-bold uppercase border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-vintage-ink text-vintage-paper border-vintage-ink'
+                            : 'bg-vintage-paper text-vintage-ink border-vintage-ink/30 hover:border-vintage-ink'
+                        }`}
+                      >
+                        {active ? '✓ ' : '+ '}{f.name}
+                      </button>
+                    );
+                  })}
+              </div>
+
+              {selectedFontNames.length > 0 ? (
+                <div className="flex flex-col gap-1 text-[10px] font-bold text-vintage-ink border border-vintage-ink/40 bg-vintage-ink/5 p-2.5">
+                  <div className="flex items-center gap-2">
+                    <Check size={12} />
+                    <span>
+                      Selected ({selectedFontNames.length}): <strong>{formatFontList(selectedFontNames)}</strong> — Title, message, cover image{selectedFontNames.length > 1 ? 's' : ''} &amp; CTA URL{selectedFontNames.length > 1 ? 's' : ''} auto-updated!
+                    </span>
+                  </div>
+                  <div className="text-[9px] font-mono opacity-80 pl-5 break-all">
+                    {selectedFontNames.map(n => `https://bombastype.com/font/${toFontSlug(n)}`).join(' · ')}
+                  </div>
                 </div>
               ) : (
                 <div className="text-[10px] italic opacity-70">
-                  Select a typeface specimen above to automatically populate [FONT_NAME] tokens and set campaign title.
+                  Pick 1 or multiple typefaces above to automatically update title, message copy, cover image, and direct font URL buttons.
                 </div>
               )}
             </div>
