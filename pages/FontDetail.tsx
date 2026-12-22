@@ -35,6 +35,43 @@ const FontDetail: React.FC = () => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [affiliateCode, setAffiliateCode] = useState('');
   const [affiliateCopied, setAffiliateCopied] = useState(false);
+  const [testingMode, setTestingMode] = useState<'trial' | 'paid' | null>(null);
+
+  const handleAdminTestDownload = async (mode: 'trial' | 'paid') => {
+    if (!font?.id || testingMode) return;
+    setTestingMode(mode);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        alert('Admin session expired. Please sign in again.');
+        return;
+      }
+      const res = await fetch(`/api/admin/download-font-zip?id=${encodeURIComponent(font.id)}&mode=${mode}`, {
+        headers: { Authorization: `Bearer ${session.access_token}` }
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({} as any));
+        alert(`Test ${mode.toUpperCase()} download failed: ${err?.message || err?.error || `HTTP ${res.status}`}`);
+        return;
+      }
+      const source = res.headers.get('X-Test-Source') || 'r2-zip';
+      const blob = await res.blob();
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      const slug = String(font.name || 'Font').trim().replace(/\s+/g, '_');
+      a.download = `BT_${slug}_${mode === 'trial' ? 'Trial' : 'Paid'}_TEST.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(dlUrl);
+      console.log(`[Admin Godmode] ${mode} download OK (${source}, ${blob.size} bytes)`);
+    } catch (e: any) {
+      alert(`Test ${mode.toUpperCase()} download error: ${e?.message || e}`);
+    } finally {
+      setTestingMode(null);
+    }
+  };
 
   useEffect(() => { 
     setCurrentSlide(0);
@@ -215,9 +252,31 @@ const FontDetail: React.FC = () => {
 
   return (
     <div className="relative z-10 text-vintage-ink selection:bg-vintage-ink selection:text-vintage-paper min-h-screen bg-transparent overflow-x-hidden pb-24">
-      {font.metadata?.is_draft && isAdmin && (
-        <div className="w-full bg-amber-500 text-black px-5 py-2.5 text-center font-mono text-[11px] font-bold uppercase tracking-widest border-b border-black">
-          Draft Preview — Hidden from Public Catalog · Publish Live from Admin Dashboard
+      {isAdmin && (
+        <div className={`w-full px-5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-widest border-b flex flex-wrap items-center justify-center gap-3 ${font.metadata?.is_draft ? 'bg-amber-500 text-black border-black' : 'bg-white text-vintage-ink border-vintage-ink/20'}`}>
+          <span>
+            {font.metadata?.is_draft
+              ? 'Draft Preview — Hidden from Public Catalog'
+              : 'Admin Mode — Direct Download Verification'}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={testingMode !== null}
+              onClick={() => handleAdminTestDownload('trial')}
+              className={`px-3 py-1 text-[10px] font-bold uppercase border cursor-pointer disabled:opacity-50 transition-colors ${font.metadata?.is_draft ? 'border-black bg-black text-white hover:bg-black/80' : 'border-vintage-ink/30 bg-white text-vintage-ink hover:border-vintage-ink'}`}
+            >
+              {testingMode === 'trial' ? 'Testing Trial...' : 'Test Trial ZIP (No Sub)'}
+            </button>
+            <button
+              type="button"
+              disabled={testingMode !== null}
+              onClick={() => handleAdminTestDownload('paid')}
+              className={`px-3 py-1 text-[10px] font-bold uppercase border cursor-pointer disabled:opacity-50 transition-colors ${font.metadata?.is_draft ? 'border-black bg-white text-black hover:bg-black/10' : 'border-vintage-accent bg-vintage-accent text-white hover:opacity-90'}`}
+            >
+              {testingMode === 'paid' ? 'Testing Paid...' : 'Test Paid ZIP (No Pay)'}
+            </button>
+          </div>
         </div>
       )}
       

@@ -4509,7 +4509,7 @@ ${fontUrls}
         const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
 
         const fontRes = await fetch(
-          `${supabaseUrl}/rest/v1/fonts?id=eq.${encodeURIComponent(fontId)}&select=id,name,font_files,trial_file_url`,
+          `${supabaseUrl}/rest/v1/fonts?id=eq.${encodeURIComponent(fontId)}&select=id,name,font_files,trial_file_url,metadata`,
           { headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}` } }
         );
         const fonts = fontRes.ok ? await fontRes.json() : [];
@@ -4521,15 +4521,54 @@ ${fontUrls}
           });
         }
 
-        const fontFilesToFetch = Array.isArray(font.font_files) && font.font_files.length > 0
-          ? font.font_files
-          : font.trial_file_url
-          ? [font.trial_file_url]
-          : [];
+        const mode = (url.searchParams.get('mode') || 'paid').toLowerCase();
+        const isTrialTest = mode === 'trial';
+        const safeBaseName = String(font.name || 'Font').trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_-]/g, '');
+
+        if (isTrialTest) {
+          const driveZipId = typeof font.metadata?.trial_drive_zip_id === 'string' ? font.metadata.trial_drive_zip_id.trim() : '';
+          if (/^[a-zA-Z0-9_-]{20,60}$/.test(driveZipId)) {
+            const primaryDriveUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveZipId)}&export=download&confirm=t`;
+            const fallbackDriveUrl = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveZipId)}&confirm=t`;
+            let driveRes = await fetch(primaryDriveUrl, { redirect: 'follow' });
+            let driveCT = (driveRes.headers.get('content-type') || '').toLowerCase();
+            if (!driveRes.ok || driveCT.includes('text/html')) {
+              driveRes = await fetch(fallbackDriveUrl, { redirect: 'follow' });
+              driveCT = (driveRes.headers.get('content-type') || '').toLowerCase();
+            }
+            if (!driveRes.ok || !driveRes.body || driveCT.includes('text/html')) {
+              return new Response(JSON.stringify({
+                error: "TRIAL_DRIVE_UNAVAILABLE",
+                message: `Drive stream failed (HTTP ${driveRes.status}, type: ${driveCT || 'unknown'}). Make sure sharing is set to Anyone with the link.`
+              }), { status: 502, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+            }
+            const headers = new Headers({
+              'Content-Type': 'application/zip',
+              'Content-Disposition': `attachment; filename="BT_${safeBaseName}_Trial_TEST.zip"`,
+              'Cache-Control': 'private, no-store',
+              'X-Test-Source': 'drive-stream',
+              'Access-Control-Allow-Origin': '*',
+            });
+            const len = driveRes.headers.get('content-length');
+            if (len) headers.set('Content-Length', len);
+            return new Response(driveRes.body, { status: 200, headers });
+          }
+        }
+
+        const fontFilesToFetch = isTrialTest
+          ? (Array.isArray(font.metadata?.trial_files) && font.metadata.trial_files.length > 0
+              ? font.metadata.trial_files.filter(Boolean)
+              : (font.trial_file_url ? [font.trial_file_url] : []))
+          : (Array.isArray(font.font_files) && font.font_files.length > 0
+              ? font.font_files
+              : (font.trial_file_url ? [font.trial_file_url] : []));
 
         if (fontFilesToFetch.length === 0) {
-          return new Response(JSON.stringify({ error: "NO_FONT_FILES_IN_FONT" }), {
-            status: 400,
+          return new Response(JSON.stringify({
+            error: isTrialTest ? "TRIAL_FILE_NOT_FOUND" : "NO_FONT_FILES_IN_FONT",
+            message: isTrialTest ? "No trial files or Google Drive ZIP configured for this font." : "No font files found."
+          }), {
+            status: 404,
             headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
           });
         }
