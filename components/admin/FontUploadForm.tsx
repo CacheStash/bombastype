@@ -754,31 +754,6 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
             </div>
           )}
         </div>
-
-        {/* Google Drive Pre-Zipped Trial Archive (Saves R2 storage & 0 GAS quota) */}
-        <div className="p-4 border border-vintage-ink/20 bg-white space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="trialDriveZipInputBt" className="font-mono font-bold text-[10px] uppercase tracking-wider text-vintage-ink">
-              Or Attach Pre-Zipped Trial from Google Drive (.zip — Saves R2, 0 GAS Quota)
-            </label>
-            {extractedTrialDriveZipId && (
-              <span className="px-2 py-0.5 text-[9px] font-mono font-bold uppercase bg-emerald-50 text-emerald-700 border border-emerald-300">
-                Ready · ID {extractedTrialDriveZipId.slice(0, 8)}…
-              </span>
-            )}
-          </div>
-          <input
-            id="trialDriveZipInputBt"
-            type="text"
-            value={trialDriveZipInput}
-            onChange={(e) => setTrialDriveZipInput(e.target.value)}
-            placeholder="Paste Drive sharing link (Anyone with link) or File ID..."
-            className="w-full border border-vintage-ink/25 bg-white text-vintage-ink px-3 py-2 text-xs font-mono outline-none focus:border-vintage-ink"
-          />
-          <p className="text-[11px] font-sans text-vintage-ink/65 leading-relaxed">
-            Upload your ready-made trial <span className="font-mono">.zip</span> (including <span className="font-mono">LICENSE.txt</span>) to Drive with link sharing set to <strong>Anyone with the link</strong>. Downloads stream directly through the Worker without re-zipping, without using R2 storage, and without consuming GAS invocation quota.
-          </p>
-        </div>
       </div>
 
       {/* KONFIGURASI LAYERED FONT SYSTEM */}
@@ -1125,31 +1100,6 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
             </div>
           )}
         </div>
-
-        {/* Google Drive Pre-Zipped Trial Archive (Saves R2 storage & 0 GAS quota) */}
-        <div className="p-4 border border-vintage-ink/20 bg-white space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="trialDriveZipInputBt" className="font-mono font-bold text-[10px] uppercase tracking-wider text-vintage-ink">
-              Or Attach Pre-Zipped Trial from Google Drive (.zip — Saves R2, 0 GAS Quota)
-            </label>
-            {extractedTrialDriveZipId && (
-              <span className="px-2 py-0.5 text-[9px] font-mono font-bold uppercase bg-emerald-50 text-emerald-700 border border-emerald-300">
-                Ready · ID {extractedTrialDriveZipId.slice(0, 8)}…
-              </span>
-            )}
-          </div>
-          <input
-            id="trialDriveZipInputBt"
-            type="text"
-            value={trialDriveZipInput}
-            onChange={(e) => setTrialDriveZipInput(e.target.value)}
-            placeholder="Paste Drive sharing link (Anyone with link) or File ID..."
-            className="w-full border border-vintage-ink/25 bg-white text-vintage-ink px-3 py-2 text-xs font-mono outline-none focus:border-vintage-ink"
-          />
-          <p className="text-[11px] font-sans text-vintage-ink/65 leading-relaxed">
-            Upload your ready-made trial <span className="font-mono">.zip</span> (including <span className="font-mono">LICENSE.txt</span>) to Drive with link sharing set to <strong>Anyone with the link</strong>. Downloads stream directly through the Worker without re-zipping, without using R2 storage, and without consuming GAS invocation quota.
-          </p>
-        </div>
       </div>
 
       {/* SINGLE-STYLE PRICING OVERRIDES (AUTO FORMULA + MANUAL EDIT) */}
@@ -1402,31 +1352,6 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
               <Plus size={16} />
             </label>
           )}
-        </div>
-
-        {/* Google Drive Pre-Zipped Trial Archive (Saves R2 storage & 0 GAS quota) */}
-        <div className="p-4 border border-vintage-ink/20 bg-white space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="trialDriveZipInputBt" className="font-mono font-bold text-[10px] uppercase tracking-wider text-vintage-ink">
-              Or Attach Pre-Zipped Trial from Google Drive (.zip — Saves R2, 0 GAS Quota)
-            </label>
-            {extractedTrialDriveZipId && (
-              <span className="px-2 py-0.5 text-[9px] font-mono font-bold uppercase bg-emerald-50 text-emerald-700 border border-emerald-300">
-                Ready · ID {extractedTrialDriveZipId.slice(0, 8)}…
-              </span>
-            )}
-          </div>
-          <input
-            id="trialDriveZipInputBt"
-            type="text"
-            value={trialDriveZipInput}
-            onChange={(e) => setTrialDriveZipInput(e.target.value)}
-            placeholder="Paste Drive sharing link (Anyone with link) or File ID..."
-            className="w-full border border-vintage-ink/25 bg-white text-vintage-ink px-3 py-2 text-xs font-mono outline-none focus:border-vintage-ink"
-          />
-          <p className="text-[11px] font-sans text-vintage-ink/65 leading-relaxed">
-            Upload your ready-made trial <span className="font-mono">.zip</span> (including <span className="font-mono">LICENSE.txt</span>) to Drive with link sharing set to <strong>Anyone with the link</strong>. Downloads stream directly through the Worker without re-zipping, without using R2 storage, and without consuming GAS invocation quota.
-          </p>
         </div>
       </div>
 
