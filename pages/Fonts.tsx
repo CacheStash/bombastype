@@ -289,8 +289,9 @@ const Fonts: React.FC = () => {
       supabase.auth.getSession()
     ]);
     if (fontsRes.data) {
-      setFonts(fontsRes.data);
-      setCachedFonts(fontsRes.data);
+      const publicFonts = fontsRes.data.filter((f: any) => !f.metadata?.is_draft);
+      setFonts(publicFonts);
+      setCachedFonts(publicFonts);
     }
     if (promosRes.data) {
       setPromos(promosRes.data);

@@ -6084,6 +6084,11 @@ ${fontUrls}
         const selectedStyleLabel = isSingleStyleOrder
           ? (txData?.metadata?.selected_style_label || txData?.metadata?.package_label || 'Single Style')
           : '';
+        const driveTrialZipId = isTrial && typeof targetFont?.metadata?.trial_drive_zip_id === 'string'
+          ? targetFont.metadata.trial_drive_zip_id.trim()
+          : '';
+        const hasValidDriveTrialZip = /^[a-zA-Z0-9_-]{20,60}$/.test(driveTrialZipId);
+
         let fontFilesToFetch = [];
         if (isTrial) {
           // WAJIB & MUTLAK: Trial HANYA boleh mengambil targetFont.metadata.trial_files / targetFont.trial_file_url!
@@ -6097,7 +6102,7 @@ ${fontUrls}
             trialFilesList = [fontFile];
           }
 
-          if (trialFilesList.length === 0) {
+          if (!hasValidDriveTrialZip && trialFilesList.length === 0) {
             return new Response(JSON.stringify({
               error: "TRIAL_FILE_NOT_FOUND",
               message: "Dedicated trial font file is not configured for this typeface. Commercial files are protected."
@@ -6143,6 +6148,53 @@ ${fontUrls}
           : '';
         // Hapus .toLowerCase() agar Case Sensitive (Royal_Grande.zip / Royal_Grande_Regular.zip)
         const zipName = `BT_${baseName}${styleSuffix}${isTrial ? '_Trial' : ''}.zip`;
+
+        // Pre-zipped Trial from Google Drive: stream directly without GAS invocation quota or R2 storage
+        if (isTrial && hasValidDriveTrialZip) {
+          const primaryDriveUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveTrialZipId)}&export=download&confirm=t`;
+          const fallbackDriveUrl = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveTrialZipId)}&confirm=t`;
+          let driveRes = await fetch(primaryDriveUrl, { redirect: 'follow' });
+          let driveCT = (driveRes.headers.get('content-type') || '').toLowerCase();
+          if (!driveRes.ok || driveCT.includes('text/html')) {
+            driveRes = await fetch(fallbackDriveUrl, { redirect: 'follow' });
+            driveCT = (driveRes.headers.get('content-type') || '').toLowerCase();
+          }
+          if (!driveRes.ok || !driveRes.body || driveCT.includes('text/html')) {
+            console.error('DRIVE_TRIAL_ZIP_FAILED', { driveTrialZipId, status: driveRes.status, driveCT });
+            return new Response(JSON.stringify({
+              error: "TRIAL_DRIVE_UNAVAILABLE",
+              message: "Trial archive is temporarily unavailable. Please ensure Drive link sharing is set to Anyone with the link."
+            }), { status: 502, headers: { 'Content-Type': 'application/json' } });
+          }
+          const targetMetaRowId = txData?.id || emailHistoryRecordToUpdate?.id;
+          if (targetMetaRowId && serviceRoleKey) {
+            ctx.waitUntil((async () => {
+              try {
+                const nextEmailCount = Number((emailHistoryRecordToUpdate?.metadata?.email_download_count ?? txData?.metadata?.email_download_count ?? 0)) + 1;
+                const mergedMeta = {
+                  ...(txData?.metadata || emailHistoryRecordToUpdate?.metadata || {}),
+                  ...(token ? { email_download_count: nextEmailCount } : {}),
+                };
+                await fetch(`${supabaseUrl}/rest/v1/font_history?id=eq.${encodeURIComponent(targetMetaRowId)}`, {
+                  method: 'PATCH',
+                  headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${serviceRoleKey}`, 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ metadata: mergedMeta })
+                });
+              } catch (e) { console.error("DRIVE_TRIAL_META_UPDATE_ERR:", e); }
+            })());
+          }
+          const headers = new Headers({
+            'Content-Type': 'application/zip',
+            'Content-Disposition': `attachment; filename="${zipName}"`,
+            'Cache-Control': 'private, no-cache, no-store, must-revalidate, max-age=0',
+            'Pragma': 'no-cache',
+            'Expires': '0',
+            'X-Content-Type-Options': 'nosniff',
+          });
+          const len = driveRes.headers.get('content-length');
+          if (len) headers.set('Content-Length', len);
+          return new Response(driveRes.body, { status: 200, headers });
+        }
      
 
        // 3. MASTER TIER MAPPING (Sinkronisasi Frontend InlineLicenseConfigurator.tsx)

@@ -213,17 +213,18 @@ export default function Home() {
         .order('display_order', { ascending: true });
       
       if (all && all.length > 0) {
-        setCachedFonts(all);
+        const publicFonts = all.filter((f: any) => !f.metadata?.is_draft);
+        setCachedFonts(publicFonts);
         try {
-          sessionStorage.setItem('bombastype_collection_cache', JSON.stringify({ all }));
+          sessionStorage.setItem('bombastype_collection_cache', JSON.stringify({ all: publicFonts }));
         } catch (_) {}
 
-        const featured = all.filter(f => f.metadata?.is_featured).slice(0, 3);
+        const featured = publicFonts.filter(f => f.metadata?.is_featured).slice(0, 3);
         
-        setFeaturedFonts(featured.length > 0 ? featured : all.slice(0, 3));
-        setCollectionFonts(all);
+        setFeaturedFonts(featured.length > 0 ? featured : publicFonts.slice(0, 3));
+        setCollectionFonts(publicFonts);
         
-        const sortedByName = [...all].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        const sortedByName = [...publicFonts].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
         setAllFonts(sortedByName);
         
         // AUTO SET DEFAULT TESTER KE "BRISWOOD"

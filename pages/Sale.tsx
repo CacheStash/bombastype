@@ -56,7 +56,7 @@ const Sale: React.FC = () => {
           supabase.from('fonts').select('*').order('created_at', { ascending: false })
         ]);
         if (promoRes.data) setPromos(promoRes.data);
-        if (fontRes.data) setFonts(fontRes.data);
+        if (fontRes.data) setFonts(fontRes.data.filter((f: any) => !f.metadata?.is_draft));
       } catch (err) {
         console.error('Failed to load sale data:', err);
       } finally {

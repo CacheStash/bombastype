@@ -29,12 +29,12 @@ const CartPage: React.FC = () => {
     const cartIds = new Set(cart.map((c) => c.id));
     supabase
       .from('fonts')
-      .select('id,name,price,license_prices,font_files,trial_file_url,preview_images')
+      .select('id,name,price,license_prices,font_files,trial_file_url,preview_images,metadata')
       .order('created_at', { ascending: false })
       .limit(8)
       .then(({ data }) => {
         if (data) {
-          setPairFonts(data.filter((f) => !cartIds.has(f.id)).slice(0, 3));
+          setPairFonts(data.filter((f: any) => !cartIds.has(f.id) && !f.metadata?.is_draft).slice(0, 3));
         }
       });
   }, [cart]);

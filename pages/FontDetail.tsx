@@ -211,10 +211,15 @@ const FontDetail: React.FC = () => {
   }, [font, basePrice, discountPrice, fontPreviews]);
 
   if (loading) return <div className="p-20 text-center uppercase font-bold animate-pulse tracking-widest text-vintage-ink">LOADING_SPECIMEN_DATA...</div>;
-  if (!font) return <div className="p-20 text-center uppercase font-bold text-vintage-ink">Font not found.</div>;
+  if (!font || (font.metadata?.is_draft && !isAdmin)) return <div className="p-20 text-center uppercase font-bold text-vintage-ink">Font not found.</div>;
 
   return (
     <div className="relative z-10 text-vintage-ink selection:bg-vintage-ink selection:text-vintage-paper min-h-screen bg-transparent overflow-x-hidden pb-24">
+      {font.metadata?.is_draft && isAdmin && (
+        <div className="w-full bg-amber-500 text-black px-5 py-2.5 text-center font-mono text-[11px] font-bold uppercase tracking-widest border-b border-black">
+          Draft Preview — Hidden from Public Catalog · Publish Live from Admin Dashboard
+        </div>
+      )}
       
       {/* 1. HEADER SECTION */}
       <section className="text-center max-w-5xl mx-auto relative z-10 px-6 pt-12 mb-16">

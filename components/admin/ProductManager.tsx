@@ -355,6 +355,13 @@ const ProductManager = () => {
     await supabase.from('fonts').update({ metadata: nextMeta }).eq('id', font.id);
   };
 
+  const handleToggleDraft = async (font: any) => {
+    const nextDraft = !Boolean(font.metadata?.is_draft);
+    const nextMeta = { ...(font.metadata || {}), is_draft: nextDraft };
+    setFonts((prev) => prev.map((x) => (x.id === font.id ? { ...x, metadata: nextMeta } : x)));
+    await supabase.from('fonts').update({ metadata: nextMeta }).eq('id', font.id);
+  };
+
   // --- LOGIC: SEARCH, FILTER (LAYERED / VARIABLE) & PAGINATION ---
   const VAR_FILE_RE = /(\bvar\b|\bvariable\b|\bvf\b|-var\b|_var\b)/i;
   const filteredFonts = fonts.filter(f => {
@@ -612,7 +619,14 @@ const ProductManager = () => {
                     
                     {/* FONT NAME */}
                     <td className="p-3">
-                      <span className="font-display text-2xl tracking-wider select-none text-vintage-ink">{f.name}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-display text-2xl tracking-wider select-none text-vintage-ink">{f.name}</span>
+                        {f.metadata?.is_draft && (
+                          <span className="px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase bg-amber-50 text-amber-700 border border-amber-300">
+                            DRAFT
+                          </span>
+                        )}
+                      </div>
                       {f.tags && f.tags.length > 0 && (
                         <span className="block text-xs font-mono text-vintage-ink/75 truncate max-w-sm mt-0.5">
                           {Array.isArray(f.tags) ? f.tags.slice(0, 4).join(', ') : f.tags}
@@ -627,7 +641,24 @@ const ProductManager = () => {
 
                     {/* ACTIONS */}
                     <td className="p-3 text-right">
-                      <div className="flex justify-end gap-3.5 items-center font-sans">
+                      <div className="flex justify-end gap-3 items-center font-sans whitespace-nowrap">
+                        <a
+                          href={`/font/${String(f.name || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs font-bold uppercase tracking-wider text-vintage-ink/70 hover:text-vintage-accent transition-colors"
+                          title="Open font page (Admin preview works even for drafts)"
+                        >
+                          View ↗
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleDraft(f)}
+                          className={`text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${f.metadata?.is_draft ? 'text-emerald-700 hover:underline' : 'text-amber-700 hover:underline'}`}
+                          title={f.metadata?.is_draft ? 'Publish this font live to public catalog' : 'Move this font to draft (hide from public)'}
+                        >
+                          {f.metadata?.is_draft ? 'Publish' : 'Draft'}
+                        </button>
                         <button 
                           type="button"
                           disabled={downloadingId === f.id}
