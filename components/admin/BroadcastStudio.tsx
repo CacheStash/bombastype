@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
+import { getActiveStorePromo } from '../../utils/promoSchedule';
 import { 
   Send, Megaphone, Users, ShieldAlert, Sparkles, CheckCircle2, 
   AlertCircle, RefreshCw, Eye, History, Clock, ArrowRight, 
@@ -405,7 +406,7 @@ export default function BroadcastStudio() {
   }, [selectedLog]);
 
   // Font Selection State for Typeface Presets
-  const [fontsList, setFontsList] = useState<Array<{ id: string; name: string; slug?: string; preview_images?: string[] }>>([]);
+  const [fontsList, setFontsList] = useState<Array<{ id: string; name: string; slug?: string; preview_images?: string[]; metadata?: any }>>([]);
   const [selectedFontName, setSelectedFontName] = useState('');
   const [selectedFontNames, setSelectedFontNames] = useState<string[]>([]);
   const [fontSearch, setFontSearch] = useState('');
@@ -957,7 +958,7 @@ export default function BroadcastStudio() {
     try {
       const { data, error } = await supabase
         .from('fonts')
-        .select('id, name, created_at, preview_images')
+        .select('id, name, created_at, preview_images, metadata')
         .order('created_at', { ascending: false });
       if (error) {
         console.error('Failed fetching fonts list:', error);
@@ -986,6 +987,53 @@ export default function BroadcastStudio() {
     return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
   };
 
+  const buildActivePromoBlock = (nowTs: number): BroadcastBlock | null => {
+    const now = Date.now();
+    const activeDbPromo = (dbPromotions || []).find((p: any) => {
+      if (!p || p.is_active === false) return false;
+      const start = p.start_date ? new Date(p.start_date).getTime() : 0;
+      const end = p.end_date ? new Date(p.end_date).getTime() : Infinity;
+      return now >= start && now <= end;
+    });
+    if (activeDbPromo) {
+      return {
+        id: `blk_promo_auto_${nowTs}`,
+        type: 'coupon',
+        dealKind: 'promotion',
+        promoId: activeDbPromo.id,
+        promoName: activeDbPromo.name,
+        promoDiscount: activeDbPromo.discount_percent,
+        promoEndDate: activeDbPromo.end_date,
+        promoTarget: activeDbPromo.type,
+        couponCode: '',
+      };
+    }
+    const storePromo = getActiveStorePromo();
+    if (!storePromo) return null;
+    return {
+      id: `blk_promo_auto_${nowTs}`,
+      type: 'coupon',
+      dealKind: 'coupon',
+      couponCode: storePromo.code,
+      couponDiscount: storePromo.discountPercent,
+      couponEndDate: storePromo.endDateISO,
+      couponUrgencyText: storePromo.title + (storePromo.endsLabel ? ` · ${storePromo.endsLabel}` : ''),
+    };
+  };
+
+  const pickFeaturedFontsForPromo = (count = 4) => {
+    const valid = fontsList.filter((f) => !f.metadata?.is_draft);
+    const tier = (f: any) => {
+      const handpicked = Boolean(f.metadata?.is_handpicked);
+      const isNew = String(f.metadata?.badge || '').toUpperCase() === 'NEW';
+      if (handpicked && isNew) return 0;
+      if (handpicked) return 1;
+      if (isNew) return 2;
+      return 3;
+    };
+    return [...valid].sort((a, b) => tier(a) - tier(b)).slice(0, count);
+  };
+
   const applyFontSelectionToBlocks = (nextNames: string[], presetId: string) => {
     const isRelease = presetId === 'new_release';
     const isUpdate = presetId === 'update_typeface';
@@ -1010,7 +1058,10 @@ export default function BroadcastStudio() {
 
     setBlocks((prev) => {
       const nonAutoBlocks = prev.filter(
-        (b) => b.type !== 'button' && !String(b.id || '').startsWith('blk_img_auto_')
+        (b) =>
+          b.type !== 'button' &&
+          !String(b.id || '').startsWith('blk_img_auto_') &&
+          !String(b.id || '').startsWith('blk_promo_auto_')
       );
       const now = Date.now();
       const updated = nonAutoBlocks.map((b) => {
@@ -1040,41 +1091,35 @@ export default function BroadcastStudio() {
         return b;
       });
 
-      const coverBlocks: BroadcastBlock[] = cleanNames
-        .map((n, idx) => {
-          const match = fontsList.find((f) => f.name === n);
-          const firstPreview = Array.isArray(match?.preview_images) ? match.preview_images[0] : '';
-          const coverUrl = resolveFontCoverUrl(firstPreview);
-          if (!coverUrl) return null;
-          return {
+      // Interleave each preview image directly followed by its own CTA button
+      const showcasePairs: BroadcastBlock[] = [];
+      cleanNames.forEach((n, idx) => {
+        const match = fontsList.find((f) => f.name === n);
+        const firstPreview = Array.isArray(match?.preview_images) ? match.preview_images[0] : '';
+        const coverUrl = resolveFontCoverUrl(firstPreview);
+        if (coverUrl) {
+          showcasePairs.push({
             id: `blk_img_auto_${now}_${idx}`,
-            type: 'image' as const,
+            type: 'image',
             imageUrl: coverUrl,
             imageCaption: n,
-          };
-        })
-        .filter(Boolean) as BroadcastBlock[];
+          });
+        }
+        showcasePairs.push({
+          id: `blk_btn_${now}_${idx}`,
+          type: 'button',
+          buttonText: isMulti
+            ? `EXPLORE ${n.toUpperCase()}`
+            : (isRelease ? 'TEST & BUY LICENSE' : 'DOWNLOAD UPDATED VERSION'),
+          buttonUrl: `https://bombastype.com/font/${toFontSlug(n)}`,
+        });
+      });
 
-      const ctaButtons: BroadcastBlock[] = isMulti
-        ? cleanNames.map((n, idx) => ({
-            id: `blk_btn_${now}_${idx}`,
-            type: 'button',
-            buttonText: `EXPLORE ${n.toUpperCase()}`,
-            buttonUrl: `https://bombastype.com/font/${toFontSlug(n)}`,
-          }))
-        : [{
-            id: `blk_btn_${now}_0`,
-            type: 'button',
-            buttonText: isRelease ? 'TEST & BUY LICENSE' : 'DOWNLOAD UPDATED VERSION',
-            buttonUrl: `https://bombastype.com/font/${toFontSlug(cleanNames[0])}`,
-          }];
+      const activePromoBlock = buildActivePromoBlock(now);
+      const hasManualCoupon = updated.some((b) => b.type === 'coupon');
+      const promoTrailer = !hasManualCoupon && activePromoBlock ? [activePromoBlock] : [];
 
-      const headingIdx = updated.findIndex((b) => b.type === 'heading');
-      const withCovers = headingIdx >= 0
-        ? [...updated.slice(0, headingIdx + 1), ...coverBlocks, ...updated.slice(headingIdx + 1)]
-        : [...coverBlocks, ...updated];
-
-      return [...withCovers, ...ctaButtons];
+      return [...updated, ...showcasePairs, ...promoTrailer];
     });
   };
 
@@ -1164,6 +1209,32 @@ export default function BroadcastStudio() {
         promoBlock.promoTarget = promoToUse.type;
         promoBlock.couponCode = '';
       }
+    }
+
+    // For promotion broadcasts: auto-append 4 handpicked fonts (prioritizing NEW badge) with preview + CTA underneath each
+    if (isPromoPreset) {
+      const nowTs = Date.now();
+      const picks = pickFeaturedFontsForPromo(4);
+      const promoShowcase: BroadcastBlock[] = [];
+      picks.forEach((f, idx) => {
+        const firstPreview = Array.isArray(f.preview_images) ? f.preview_images[0] : '';
+        const coverUrl = resolveFontCoverUrl(firstPreview);
+        if (coverUrl) {
+          promoShowcase.push({
+            id: `blk_img_auto_promo_${nowTs}_${idx}`,
+            type: 'image',
+            imageUrl: coverUrl,
+            imageCaption: f.name,
+          });
+        }
+        promoShowcase.push({
+          id: `blk_btn_promo_${nowTs}_${idx}`,
+          type: 'button',
+          buttonText: `EXPLORE ${f.name.toUpperCase()}`,
+          buttonUrl: `https://bombastype.com/font/${toFontSlug(f.name)}`,
+        });
+      });
+      presetBlocks.push(...promoShowcase);
     }
 
     setBlocks(presetBlocks);
