@@ -113,7 +113,8 @@ function cleanStyleLabel(fileName: string, fontName: string): string {
   return stripped || noPrefix || 'Regular';
 }
 
-const LAYER_EFFECT_RE = /(shadow|extrude|outline|inline|bevel|shade|3d|inner|layer|deco|fill|engraved|drop)/i;
+const LAYER_EFFECT_RE = /(shadow|extrude|outline|inline|bevel|shade|3d|inner|layer|deco|fill|engraved|drop|grain|paper|gradient|dual|wall|texture|noise|dust|speckle|distress|grunge|halftone|stamp|scratched|overlay)/i;
+const STANDALONE_ROUGH_RE = /(^|[-_\s])rough/i;
 const VARIABLE_STYLE_RE = /(\bvar\b|\bvariable\b|\bvf\b|-var\b|_var\b)/i;
 const LIGHT_THIN_RE = /(thin|hairline|extralight|ultralight|light)/i;
 const MID_WEIGHT_RE = /(medium|semibold|demibold|demi)/i;
@@ -136,13 +137,17 @@ function computeSingleStyleBase(
   const raw = `${fileName} ${label}`;
   // 1. Variable font IS the full family -> 100%
   if (VARIABLE_STYLE_RE.test(raw)) return fullFamilyBase;
-  // 2. Layered effect cuts (Shadow, Extrude, Outline, etc.) -> lowest tier (48%)
+  // 2. Standalone Rough cuts (e.g. RoughEdge, RoughGrain, RoughPaper, RoughGradientGrain)
+  //    MUST run before LAYER_EFFECT_RE because they embed full base + texture and work standalone.
+  if (STANDALONE_ROUGH_RE.test(label)) return Math.max(12, Math.round(fullFamilyBase * 0.74));
+  // 3. Layered/overlay effect & texture cuts (Shadow, Extrude, Outline, Grain, PaperGrain, DualGradientGrain, etc.)
+  //    Cannot stand alone without a base style -> lowest tier (48%)
   if (LAYER_EFFECT_RE.test(label)) return Math.max(10, Math.round(fullFamilyBase * 0.48));
-  // 3. Light -> Thin weights (lowest weight tier: 48%)
+  // 4. Light -> Thin weights (lowest weight tier: 48%)
   if (LIGHT_THIN_RE.test(label)) return Math.max(10, Math.round(fullFamilyBase * 0.48));
-  // 4. Medium -> SemiBold weights (mid weight tier: 62%)
+  // 5. Medium -> SemiBold weights (mid weight tier: 62%)
   if (MID_WEIGHT_RE.test(label)) return Math.max(11, Math.round(fullFamilyBase * 0.62));
-  // 5. Regular -> Bold -> Black / Primary Rough (highest single-style tier: 74%)
+  // 6. Regular -> Bold -> Black / Primary Base (highest single-style tier: 74%)
   if (HIGH_WEIGHT_RE.test(label)) return Math.max(12, Math.round(fullFamilyBase * 0.74));
   // Fallback for other display cuts
   return Math.max(10, Math.round(fullFamilyBase * 0.55));

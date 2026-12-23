@@ -1107,11 +1107,16 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
         const familyBase = Math.max(10, Number(price || 25));
         const calcAutoPrice = (file: string) => {
           const clean = String(file).split('/').pop()?.replace(/^\d{10,}-/, '').replace(/\.[^/.]+$/, '') || file;
-          if (/(\bvar\b|\bvariable\b|\bvf\b|-var\b|_var\b)/i.test(clean)) return familyBase;
-          if (/(shadow|extrude|outline|inline|bevel|shade|3d|inner|layer|deco|fill|engraved|drop)/i.test(clean)) return Math.max(10, Math.round(familyBase * 0.48));
-          if (/(thin|hairline|extralight|ultralight|light)/i.test(clean)) return Math.max(10, Math.round(familyBase * 0.48));
-          if (/(medium|semibold|demibold|demi)/i.test(clean)) return Math.max(11, Math.round(familyBase * 0.62));
-          if (/(regular|bold|black|heavy|ultra|book|roman|rough|base|solid|italic)/i.test(clean)) return Math.max(12, Math.round(familyBase * 0.74));
+          const stripped = name
+            ? clean.replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[-_\\s]*`, 'i'), '').trim() || clean
+            : clean;
+          const raw = `${clean} ${stripped}`;
+          if (/(\bvar\b|\bvariable\b|\bvf\b|-var\b|_var\b)/i.test(raw)) return familyBase;
+          if (/(^|[-_\s])rough/i.test(stripped)) return Math.max(12, Math.round(familyBase * 0.74));
+          if (/(shadow|extrude|outline|inline|bevel|shade|3d|inner|layer|deco|fill|engraved|drop|grain|paper|gradient|dual|wall|texture|noise|dust|speckle|distress|grunge|halftone|stamp|scratched|overlay)/i.test(stripped)) return Math.max(10, Math.round(familyBase * 0.48));
+          if (/(thin|hairline|extralight|ultralight|light)/i.test(stripped)) return Math.max(10, Math.round(familyBase * 0.48));
+          if (/(medium|semibold|demibold|demi)/i.test(stripped)) return Math.max(11, Math.round(familyBase * 0.62));
+          if (/(regular|bold|black|heavy|ultra|book|roman|rough|base|solid|italic)/i.test(stripped)) return Math.max(12, Math.round(familyBase * 0.74));
           return Math.max(10, Math.round(familyBase * 0.55));
         };
         return (
