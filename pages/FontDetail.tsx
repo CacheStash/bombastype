@@ -14,10 +14,11 @@ import { getCachedFontByIdOrSlug, getCachedPromos, getFontSlug } from '../utils/
 import { ChevronLeft, ChevronRight, ArrowRight, Download, DollarSign, X, Maximize2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const resolvePreviewUrl = (filename: string) => {
+const resolvePreviewUrl = (filename: string, version?: number | string) => {
   if (!filename) return null;
   if (filename.startsWith('http')) return filename;
-  return `/api/images/${filename}`; 
+  const v = version ? `?v=${version}` : '';
+  return `/api/images/${filename}${v}`;
 };
 
 const FontDetail: React.FC = () => {
@@ -195,7 +196,7 @@ const FontDetail: React.FC = () => {
     }
 
     const currentUrl = window.location.href.split('?')[0];
-    const primaryImage = fontPreviews.length > 0 ? resolvePreviewUrl(fontPreviews[0]) : null;
+    const primaryImage = fontPreviews.length > 0 ? resolvePreviewUrl(fontPreviews[0], font?.metadata?.preview_version) : null;
     const absoluteImage = primaryImage?.startsWith('http') 
       ? primaryImage 
       : (primaryImage ? `${window.location.origin}${primaryImage}` : undefined);
@@ -304,7 +305,7 @@ const FontDetail: React.FC = () => {
             <div className="w-full lg:w-24 xl:w-28 shrink-0 relative order-2 lg:order-1">
               <div className="flex flex-row lg:flex-col gap-2.5 overflow-x-auto lg:overflow-x-hidden lg:overflow-y-auto custom-scrollbar max-h-24 lg:max-h-none lg:absolute lg:inset-0 py-1 pr-1">
                 {displayImages.map((img, i) => {
-                  const imgUrl = resolvePreviewUrl(img);
+                  const imgUrl = resolvePreviewUrl(img, font?.metadata?.preview_version);
                   if (!imgUrl) return null;
                   const isActive = currentSlide === i;
 
@@ -357,7 +358,7 @@ const FontDetail: React.FC = () => {
                     title="Click to view full screen"
                   >
                     <img 
-                      src={resolvePreviewUrl(displayImages[currentSlide])!} 
+                      src={resolvePreviewUrl(displayImages[currentSlide], font?.metadata?.preview_version)!} 
                       onLoad={handleImageLoad}
                       className={`w-full block ${
                         isLongImage 
@@ -515,7 +516,7 @@ const FontDetail: React.FC = () => {
               onClick={() => setIsFullscreenOpen(false)}
             >
               <img
-                src={resolvePreviewUrl(displayImages[currentSlide])!}
+                src={resolvePreviewUrl(displayImages[currentSlide], font?.metadata?.preview_version)!}
                 alt={`Full Specimen ${currentSlide + 1}`}
                 className="max-w-full max-h-none md:max-h-full object-contain cursor-default select-none shadow-2xl"
                 onClick={(e) => e.stopPropagation()}

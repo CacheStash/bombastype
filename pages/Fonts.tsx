@@ -27,10 +27,11 @@ import VintageProofSheet from '../components/VintageProofSheet';
 import { setCachedFonts, setCachedPromos, getFontSlug } from '../utils/fontCache';
 
 // --- HELPERS & CONSTANTS ---
-const resolvePreviewUrl = (filename: string) => {
+const resolvePreviewUrl = (filename: string, version?: number | string) => {
   if (!filename) return null;
   if (filename.startsWith('http') || filename.startsWith('https')) return filename;
-  return `/api/images/${filename}`; 
+  const v = version ? `?v=${version}` : '';
+  return `/api/images/${filename}${v}`;
 };
 
 // --- SUB-COMPONENTS: STYLING ELEMENTS ---
@@ -66,7 +67,7 @@ const ThumbnailCard = ({ font, promo, onTryFree, onView, affiliateCode, copiedFo
           images={Array.isArray(font.preview_images) ? font.preview_images : []}
           alt={font.name}
           isHovered={isHovered}
-          resolveUrl={resolvePreviewUrl}
+          resolveUrl={(filename) => resolvePreviewUrl(filename, font?.metadata?.preview_version)}
         />
         <div className="absolute top-3 right-3 bg-vintage-paper/95 px-2.5 py-1 text-xs font-semibold tabular-nums border border-vintage-ink/20 flex items-center z-10">
           <DollarSign size={11} strokeWidth={1.75} className="text-vintage-accent shrink-0 mr-0.5" />

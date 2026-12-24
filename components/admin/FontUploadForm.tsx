@@ -211,7 +211,9 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
   const isSearchingDrive = uploadMachine.phase === 'searching_drive';
 
   const [driveResults, setDriveResults] = useState<{images: any[], fonts: any[], trial: any[]} | null>(null);
-  const [previewCacheBust, setPreviewCacheBust] = useState<number>(0);
+  const [previewCacheBust, setPreviewCacheBust] = useState<number>(() =>
+    Number(initialData?.metadata?.preview_version) || 0
+  );
   const [driveSyncStatus, setDriveSyncStatus] = useState<string | null>(null);
 
   const isDriveFileId = (val: string) =>
@@ -364,12 +366,18 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
             nextPreviews.length !== existingPreviewImages.length ||
             nextPreviews.some((id, idx) => id !== existingPreviewImages[idx]);
 
+          const nextVersion = Date.now();
           setExistingPreviewImages(nextPreviews);
-          setPreviewCacheBust(Date.now());
+          setPreviewCacheBust(nextVersion);
+
+          const nextMetadata = {
+            ...(initialData.metadata || {}),
+            preview_version: nextVersion,
+          };
 
           const { error: syncDbErr } = await supabase
             .from('fonts')
-            .update({ preview_images: nextPreviews })
+            .update({ preview_images: nextPreviews, metadata: nextMetadata })
             .eq('id', initialData.id)
             .select('id');
 
@@ -418,6 +426,7 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
       setTags(initialData.tags?.join(', ') || '');
       setExistingFontFiles(initialData.font_files || []);
       setExistingPreviewImages(initialData.preview_images || []);
+      setPreviewCacheBust(Number(initialData?.metadata?.preview_version) || 0);
       setExistingTrialFiles(
         Array.isArray(initialData?.metadata?.trial_files) && initialData.metadata.trial_files.length > 0
           ? initialData.metadata.trial_files.filter(Boolean)
@@ -566,6 +575,7 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
         metadata: {
           ...initialData?.metadata,
           is_draft: targetDraft,
+          preview_version: previewCacheBust || Number(initialData?.metadata?.preview_version) || 0,
           trial_drive_zip_id: extractedTrialDriveZipId || null,
           trial_files: mergedTrialFiles,
           single_style_prices: Object.fromEntries(
