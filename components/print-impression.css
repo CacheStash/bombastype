@@ -47,10 +47,13 @@
   .bt-mark-svg,
   .bt-mark-cluster,
   .bt-mark-layer {
-    transition: none;
+    transition: opacity 0.2s ease;
+  }
+  .group:is(:hover, :focus-within) .bt-mark-svg {
+    opacity: 0.42;
   }
   .group:is(:hover, :focus-within) .bt-mark-cluster {
-    transform: translate(246px, 168px) scale(1.15);
+    transform: translate(246px, 168px) scale(1.35);
   }
   .group:is(:hover, :focus-within) .bt-mark-layer {
     transform: none;
