@@ -2524,7 +2524,7 @@ ${fontUrls}
         headers.set('Access-Control-Allow-Origin', '*');
         headers.set('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
         headers.set('X-Content-Type-Options', 'nosniff');
-        headers.set('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+        headers.set('Cache-Control', 'public, max-age=86400, s-maxage=31536000');
         
         // Tentukan Content-Type: prioritaskan hasil fetch atau fallback ke ekstensi
         let contentType = fileData.contentType || 'image/jpeg';
@@ -2651,6 +2651,46 @@ ${fontUrls}
         return new Response(JSON.stringify({ error: e.message, images: [], fonts: [] }), { 
           status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } 
         }); 
+      }
+    }
+
+    // --- 5A-2. API Admin Purge Image Cache (Dipanggil saat Sync Drive untuk update preview langsung) ---
+    if (url.pathname === '/api/admin/purge-image-cache' && request.method === 'POST') {
+      try {
+        const authHeader = request.headers.get('Authorization');
+        const user = await getSupabaseUser(authHeader, env);
+        if (!user || !(await isUserAdmin(user.id, env))) {
+          return new Response(JSON.stringify({ error: 'UNAUTHORIZED' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+          });
+        }
+        const body = await request.json().catch(() => ({}));
+        const rawIds = Array.isArray(body?.ids) ? body.ids : [];
+        const safeIds = Array.from(new Set(
+          rawIds
+            .map((id) => String(id || '').trim())
+            .filter((id) => id && !id.includes('..') && !id.includes('/') && !id.includes('\\'))
+        )).slice(0, 50);
+
+        const cache = caches.default;
+        let purged = 0;
+        await Promise.all(safeIds.map(async (id) => {
+          try {
+            const key = new Request(`${url.origin}/api/images/${encodeURIComponent(id)}`, { method: 'GET' });
+            const deleted = await cache.delete(key);
+            if (deleted) purged++;
+          } catch (_) {}
+        }));
+
+        return new Response(JSON.stringify({ success: true, checked: safeIds.length, purged }), {
+          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+        });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: e.message }), {
+          status: 500,
+          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+        });
       }
     }
 

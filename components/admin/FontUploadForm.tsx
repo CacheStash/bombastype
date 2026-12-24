@@ -211,6 +211,11 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
   const isSearchingDrive = uploadMachine.phase === 'searching_drive';
 
   const [driveResults, setDriveResults] = useState<{images: any[], fonts: any[], trial: any[]} | null>(null);
+  const [previewCacheBust, setPreviewCacheBust] = useState<number>(0);
+  const [driveSyncStatus, setDriveSyncStatus] = useState<string | null>(null);
+
+  const isDriveFileId = (val: string) =>
+    /^[a-zA-Z0-9_-]{25,45}$/.test(String(val || '')) && !String(val || '').includes('.');
   const [primaryFontIndex, setPrimaryFontIndex] = useState<number>(initialData?.metadata?.primary_font_index || 0);
   const [isLayered, setIsLayered] = useState<boolean>(initialData?.metadata?.is_layered || false);
   const [layerFontIndices, setLayerFontIndices] = useState<number[]>(
@@ -348,6 +353,54 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
           fonts: sortedFonts,
           trial: sortedTrial
         });
+
+        // Auto-sync preview images from Drive to existing font + purge Cloudflare edge cache
+        if (initialData?.id && sortedImages.length > 0) {
+          const syncedDriveIds = sortedImages.map((img) => img.id).filter(Boolean);
+          const prevDriveIds = existingPreviewImages.filter((id) => isDriveFileId(id));
+          const r2Previews = existingPreviewImages.filter((id) => !isDriveFileId(id));
+          const nextPreviews = [...syncedDriveIds, ...r2Previews].slice(0, 20);
+          const idsChanged =
+            nextPreviews.length !== existingPreviewImages.length ||
+            nextPreviews.some((id, idx) => id !== existingPreviewImages[idx]);
+
+          setExistingPreviewImages(nextPreviews);
+          setPreviewCacheBust(Date.now());
+
+          const { error: syncDbErr } = await supabase
+            .from('fonts')
+            .update({ preview_images: nextPreviews })
+            .eq('id', initialData.id)
+            .select('id');
+
+          let cachePurgedCount = 0;
+          try {
+            const purgeTargets = Array.from(new Set([...syncedDriveIds, ...prevDriveIds]));
+            const purgeRes = await fetch('/api/admin/purge-image-cache', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${session?.access_token}`
+              },
+              body: JSON.stringify({ ids: purgeTargets })
+            });
+            if (purgeRes.ok) {
+              const purgeData = (await purgeRes.json()) as { purged?: number };
+              cachePurgedCount = purgeData.purged || 0;
+            }
+          } catch (_) {}
+
+          if (syncDbErr) {
+            setDriveSyncStatus(`Synced ${syncedDriveIds.length} preview(s) from Drive locally — click Update to save (${syncDbErr.message}).`);
+          } else {
+            const changeLabel = idsChanged ? 'font previews updated' : 'previews refreshed';
+            setDriveSyncStatus(`Synced ${syncedDriveIds.length} preview(s) from Drive · ${changeLabel} · ${cachePurgedCount} edge cache entry purged.`);
+          }
+        } else if (sortedImages.length === 0) {
+          setDriveSyncStatus('No preview images found in Drive for this font name. Existing previews kept.');
+        } else {
+          setDriveSyncStatus(`Found ${sortedImages.length} preview(s) in Drive. Click Select All to attach.`);
+        }
       }
     } catch (err) { 
       alert("Gagal koneksi ke Worker"); 
@@ -1279,14 +1332,19 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
 
       {/* PREVIEW IMAGES */}
       <div className="space-y-2">
-        <label className="block font-bold text-xs uppercase tracking-wider text-gray-500">Preview Images (Max 20)</label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="block font-bold text-xs uppercase tracking-wider text-gray-500">Preview Images (Max 20)</label>
+          {driveSyncStatus && (
+            <span className="text-[10px] font-mono text-emerald-700">{driveSyncStatus}</span>
+          )}
+        </div>
         <div 
           onDragOver={handleDragOver}
           onDrop={(e) => handleDropFiles(e, 'previews')}
           className="grid grid-cols-4 md:grid-cols-6 gap-2 border-2 border-black p-4 bg-gray-100"
         >
           {/* Header Select All untuk Images */}
-          {Array.isArray(driveResults?.images) && driveResults.images.filter(img => !existingPreviewImages.includes(img.name || img.id)).length > 0 && (
+          {Array.isArray(driveResults?.images) && driveResults.images.filter(img => !existingPreviewImages.includes(img.id)).length > 0 && (
              <div className="col-span-full flex justify-between items-center bg-blue-100 p-1 px-2 border border-blue-300">
                <span className="text-[8px] font-bold text-blue-700 uppercase">Drive Images</span>
                <button type="button" onClick={() => handleSelectAllDrive('previews')} className="text-[7px] bg-blue-600 text-white px-2 py-0.5 font-bold uppercase hover:bg-black transition-colors">Select All</button>
@@ -1294,7 +1352,7 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
           )}
 
           {/* Hasil dari Google Drive (Filtered & Ordered) */}
-          {Array.isArray(driveResults?.images) && driveResults.images.filter(img => !existingPreviewImages.includes(img.name || img.id)).map((img, i) => (
+          {Array.isArray(driveResults?.images) && driveResults.images.filter(img => !existingPreviewImages.includes(img.id)).map((img, i) => (
             <div key={`dr-p-${i}`} className="aspect-square bg-blue-50 border border-blue-200 relative group overflow-hidden">
               <img src={img.url} className="w-full h-full object-cover" alt="drive" />
               <button
@@ -1317,7 +1375,7 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
               onDrop={() => handleDrop(i)}
               className={`aspect-square bg-white border border-black relative group overflow-hidden cursor-move transition-opacity ${draggedImgIndex === i ? 'opacity-30' : 'opacity-100'}`}
             >
-              <img src={`/api/images/${url}`} className="w-full h-full object-cover" alt="preview" />
+              <img src={`/api/images/${url}${previewCacheBust ? `?v=${previewCacheBust}` : ''}`} className="w-full h-full object-cover" alt="preview" />
               <button 
                 type="button" 
                 onClick={() => removeExistingPreview(i)}
