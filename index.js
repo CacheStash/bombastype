@@ -2524,7 +2524,7 @@ ${fontUrls}
         headers.set('Access-Control-Allow-Origin', '*');
         headers.set('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
         headers.set('X-Content-Type-Options', 'nosniff');
-        headers.set('Cache-Control', 'public, max-age=86400, s-maxage=31536000');
+        headers.set('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
         
         // Tentukan Content-Type: prioritaskan hasil fetch atau fallback ke ekstensi
         let contentType = fileData.contentType || 'image/jpeg';
