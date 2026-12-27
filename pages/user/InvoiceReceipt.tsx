@@ -32,6 +32,13 @@ const InvoiceReceipt: React.FC = () => {
   const [billingTaxId, setBillingTaxId] = useState('');
 
   useEffect(() => {
+    document.body.classList.add('allow-invoice-print');
+    return () => {
+      document.body.classList.remove('allow-invoice-print');
+    };
+  }, []);
+
+  useEffect(() => {
     const fetchInvoice = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user?.email) setBuyerEmail(user.email);
@@ -165,15 +172,15 @@ const InvoiceReceipt: React.FC = () => {
         dangerouslySetInnerHTML={{
           __html: `
             @media print {
-              nav, footer, .print-hidden, .ornate-border::before, .ornate-border::after { display: none !important; }
-              body { background: #ffffff !important; margin: 0 !important; }
-              .ornate-border { border: none !important; box-shadow: none !important; background: #ffffff !important; }
+              nav, footer:not(.invoice-footer), header:not(.invoice-header), .print-hidden, .ornate-border::before, .ornate-border::after { display: none !important; }
+              body { display: block !important; background: #ffffff !important; margin: 0 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+              .ornate-border { border: none !important; box-shadow: none !important; background: #ffffff !important; padding: 0 !important; }
               .min-h-screen { min-height: 0 !important; padding: 0 !important; background: #ffffff !important; }
               .invoice-sheet {
                 border: none !important;
                 box-shadow: none !important;
                 margin: 0 auto !important;
-                padding: 24px 28px !important;
+                padding: 20px 24px !important;
                 background: #ffffff !important;
                 max-width: 100% !important;
               }
@@ -296,7 +303,7 @@ const InvoiceReceipt: React.FC = () => {
       {/* INVOICE SHEET */}
       <article className="invoice-sheet max-w-3xl mx-auto bg-white border border-vintage-ink/20 p-8 md:p-14 shadow-lg">
         {/* HEADER */}
-        <header className="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-vintage-ink/20 pb-8 mb-8">
+        <header className="invoice-header flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-vintage-ink/20 pb-8 mb-8">
           <div className="space-y-3">
             <img
               src="/LogoBombastype.png"
@@ -475,7 +482,7 @@ const InvoiceReceipt: React.FC = () => {
         </section>
 
         {/* FOOTER NOTES */}
-        <footer className="border-t border-vintage-ink/15 pt-6 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 text-[10px] font-sans text-vintage-ink/60 leading-relaxed">
+        <footer className="invoice-footer border-t border-vintage-ink/15 pt-6 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 text-[10px] font-sans text-vintage-ink/60 leading-relaxed">
           <div className="space-y-1 max-w-md">
             <p className="font-bold uppercase tracking-wider text-vintage-ink/80">Notes</p>
             <p>
