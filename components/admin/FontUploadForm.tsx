@@ -688,9 +688,10 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
             tags={tags}
             styleCount={existingFontFiles.length + fontFiles.length}
             previewSource={previewImages[0] || existingPreviewImages[0] || null}
-            onApply={({ tagline, description: nextDesc }) => {
+            onApply={({ tagline, description: nextDesc, tags: nextTags }) => {
               if (tagline) setSeoTagline(tagline);
               if (nextDesc) setDescription(nextDesc);
+              if (nextTags) setTags(nextTags);
             }}
           />
         </div>

@@ -6,7 +6,7 @@ interface GeminiSeoAssistantProps {
   tags: string;
   styleCount: number;
   previewSource: File | string | null;
-  onApply: (result: { tagline?: string; description?: string }) => void;
+  onApply: (result: { tagline?: string; description?: string; tags?: string }) => void;
 }
 
 const STORAGE_KEY = 'bombastype_gemini_api_key';
@@ -81,23 +81,8 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
   const [generating, setGenerating] = useState(false);
   const [genMsg, setGenMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    try {
-      const savedKey = localStorage.getItem(STORAGE_KEY) || '';
-      const savedModel = localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODELS[0];
-      setApiKey(savedKey);
-      setModel(savedModel);
-      if (savedKey.trim()) {
-        setStatus('idle');
-        setStatusMsg('Key saved (click Test)');
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  const testAndSaveKey = async () => {
-    const trimmed = apiKey.trim();
+  const runConnectionTest = async (keyToTest: string, savedModel?: string) => {
+    const trimmed = keyToTest.trim();
     if (!trimmed) {
       setStatus('error');
       setStatusMsg('API key is empty.');
@@ -126,7 +111,8 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
       const mergedModels = flashList.length > 0 ? flashList : DEFAULT_MODELS;
       setAvailableModels(mergedModels);
 
-      const nextModel = mergedModels.includes(model) ? model : mergedModels[0];
+      const preferred = savedModel || model;
+      const nextModel = mergedModels.includes(preferred) ? preferred : mergedModels[0];
       setModel(nextModel);
 
       try {
@@ -142,6 +128,38 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
       setStatus('error');
       setStatusMsg(err?.message || 'Network error');
     }
+  };
+
+  useEffect(() => {
+    try {
+      const savedKey = localStorage.getItem(STORAGE_KEY) || '';
+      const savedModel = localStorage.getItem(STORAGE_MODEL) || DEFAULT_MODELS[0];
+      setApiKey(savedKey);
+      setModel(savedModel);
+      if (savedKey.trim()) {
+        // Auto-check cached key silently (zero-token GET /models) so admin never has to re-enter or re-test
+        void runConnectionTest(savedKey, savedModel);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleApiKeyChange = (val: string) => {
+    setApiKey(val);
+    try {
+      if (val.trim()) {
+        localStorage.setItem(STORAGE_KEY, val.trim());
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const testAndSaveKey = async () => {
+    await runConnectionTest(apiKey, model);
   };
 
   const clearKey = () => {
@@ -191,9 +209,10 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
         imgPart ? 'Inspect the attached preview image to match the exact visual style and mood.' : '',
         '',
         'Rules:',
-        '- Return strict JSON: {"seo_tagline": "...", "description": "..."}',
+        '- Return strict JSON: {"seo_tagline": "...", "description": "...", "tags": ["...", "..."]}',
         '- seo_tagline: 40 to 65 characters MAX, natural English, format like "Victorian Layered Display Font for Labels & Posters". Do NOT repeat the font name in seo_tagline. No quotes or emojis.',
         '- description: 2 crisp sentences (about 200 to 290 characters) describing the letterform craft, heritage mood, and ideal commercial uses.',
+        '- tags: array of 7 to 10 short English SEO tags (1-2 words each, Title Case, e.g. ["Vintage", "Victorian", "Layered", "Display", "Label Design", "Poster"]). No hashtags, no font name.',
         '- Never mention third-party marketplaces, software brands, or competitors.',
       ]
         .filter(Boolean)
@@ -233,15 +252,23 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
       const parsed = JSON.parse(cleaned);
       const tagline = typeof parsed?.seo_tagline === 'string' ? parsed.seo_tagline.trim().slice(0, 70) : '';
       const description = typeof parsed?.description === 'string' ? parsed.description.trim() : '';
+      const rawTags = Array.isArray(parsed?.tags)
+        ? parsed.tags.map((t: any) => String(t || '').trim()).filter(Boolean)
+        : (typeof parsed?.tags === 'string' ? parsed.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : []);
+      const tagsStr = Array.from(new Set(rawTags)).slice(0, 12).join(', ');
 
-      if (!tagline && !description) {
+      if (!tagline && !description && !tagsStr) {
         setGenMsg('Empty response. Try again.');
         return;
       }
 
-      onApply({ tagline: tagline || undefined, description: description || undefined });
+      onApply({
+        tagline: tagline || undefined,
+        description: description || undefined,
+        tags: tagsStr || undefined,
+      });
       setStatus('connected');
-      setGenMsg(imgPart ? 'Generated from preview image + metadata.' : 'Generated from metadata (no preview image).');
+      setGenMsg(imgPart ? 'Generated tagline, tags & description from preview image.' : 'Generated tagline, tags & description from metadata.');
     } catch (err: any) {
       setGenMsg(`Error: ${err?.message || 'Generation failed'}`);
     } finally {
@@ -283,7 +310,7 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
           className="px-3 py-1.5 bg-vintage-ink text-vintage-paper hover:bg-vintage-accent hover:text-white disabled:opacity-50 text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           {generating ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
-          {generating ? 'Generating...' : 'Auto Tagline & Description'}
+          {generating ? 'Generating...' : 'Auto Tagline, Tags & Desc'}
         </button>
       </div>
 
@@ -304,7 +331,7 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
               <input
                 type={showKey ? 'text' : 'password'}
                 value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
+                onChange={(e) => handleApiKeyChange(e.target.value)}
                 placeholder="Paste free Gemini API key..."
                 className="w-full border border-vintage-ink/20 bg-white/80 px-3 py-2 pr-9 text-xs font-mono outline-none focus:border-vintage-ink"
               />
