@@ -188,11 +188,7 @@ const InvoiceReceipt: React.FC = () => {
   const subtotal = lineItems.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
   const totalPaid = subtotal;
 
-  const paymentMethod = isTrialOrder
-    ? 'Complimentary / Demo'
-    : paypalOrderId
-      ? 'PayPal'
-      : 'Online Payment';
+  const paymentMethod = isTrialOrder ? 'Complimentary / Demo' : 'PayPal';
 
   const handlePrintPdf = () => {
     const prevTitle = document.title;
