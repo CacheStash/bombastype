@@ -3,6 +3,7 @@ import { Plus, Loader2, Eye, EyeOff, ChevronUp, ChevronDown, Trash2, GripVertica
 import { supabase } from '../../lib/supabase';
 import { uploadMachineReducer, initialUploadMachineState } from '../../lib/machines/uploadMachine';
 import { loadProtectedFontFace, appendMetricProjectionParam, projectGlyphChar } from '../../utils/secureFontLoader';
+import { GeminiSeoAssistant } from './GeminiSeoAssistant';
 
 interface UploadResponse {
   success: boolean;
@@ -681,6 +682,16 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
             onChange={(e) => setSeoTagline(e.target.value)}
             className="w-full border-b border-vintage-ink/20 py-3 bg-transparent outline-none font-serif text-lg focus:border-vintage-ink transition-colors placeholder:opacity-30"
             placeholder="e.g. Victorian Layered Display Font for Labels & Posters"
+          />
+          <GeminiSeoAssistant
+            fontName={fontName}
+            tags={tags}
+            styleCount={existingFontFiles.length + fontFiles.length}
+            previewSource={previewImages[0] || existingPreviewImages[0] || null}
+            onApply={({ tagline, description: nextDesc }) => {
+              if (tagline) setSeoTagline(tagline);
+              if (nextDesc) setDescription(nextDesc);
+            }}
           />
         </div>
 
