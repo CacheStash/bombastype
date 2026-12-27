@@ -319,8 +319,18 @@ const App: React.FC = () => {
                         )
                       } 
                     />
-                    <Route path="/user/receipt/:orderId" element={<LicenseReceipt />} />
-                    <Route path="/user/invoice/:orderId" element={<InvoiceReceipt />} />
+                    <Route 
+                      path="/user/receipt/:orderId" 
+                      element={
+                        loading ? renderVerifyingAccess() : session ? <LicenseReceipt /> : <Navigate to="/user/auth" replace />
+                      } 
+                    />
+                    <Route 
+                      path="/user/invoice/:orderId" 
+                      element={
+                        loading ? renderVerifyingAccess() : session ? <InvoiceReceipt /> : <Navigate to="/user/auth" replace />
+                      } 
+                    />
 
                     {/* Public Affiliate & Sale Landing Pages */}
                     <Route path="/affiliate" element={<AffiliateLanding />} />

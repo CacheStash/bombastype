@@ -15,21 +15,27 @@ const LicenseReceipt = () => {
   const [userEmail, setUserEmail] = useState('');
   const [buyerInfo, setBuyerInfo] = useState<{name: string, address: string}>({ name: 'N/A', address: 'N/A' });
   const [isAdmin, setIsAdmin] = useState(false);
+  const [accessState, setAccessState] = useState<'ok' | 'unauthenticated' | 'denied'>('ok');
 
   useEffect(() => {
     const fetchReceipt = async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (user?.email) setUserEmail(user.email);
-      if (user) {
-        const { data: adminData } = await supabase
-          .from('fontadmin')
-          .select('id')
-          .eq('id', user.id)
-          .maybeSingle();
-        setIsAdmin(!!adminData);
+      if (!user) {
+        setAccessState('unauthenticated');
+        setLoading(false);
+        return;
       }
+      if (user.email) setUserEmail(user.email);
 
-      const { data, error } = await supabase
+      const { data: adminData } = await supabase
+        .from('fontadmin')
+        .select('id')
+        .eq('id', user.id)
+        .maybeSingle();
+      const userIsAdmin = !!adminData;
+      setIsAdmin(userIsAdmin);
+
+      let query = supabase
         .from('font_history')
         .select(`
           *, 
@@ -37,8 +43,20 @@ const LicenseReceipt = () => {
           fontbuyer(full_name, address, email)
         `)
         .eq('transaction_id', orderId);
+
+      if (!userIsAdmin) {
+        query = query.eq('user_id', user.id);
+      }
+
+      const { data, error } = await query;
       
       if (!error && data && data.length > 0) {
+        const isAuthorized = userIsAdmin || data.every((r: any) => r.user_id === user.id);
+        if (!isAuthorized) {
+          setAccessState('denied');
+          setLoading(false);
+          return;
+        }
         setData(data);
         const buyer = data[0].fontbuyer;
         if (buyer) {
@@ -50,13 +68,43 @@ const LicenseReceipt = () => {
             setUserEmail(buyer.email);
           }
         }
+      } else {
+        setAccessState('denied');
       }
       setLoading(false);
     };
     fetchReceipt();
   }, [orderId]);
 
-  if (loading) return <div className="p-20 text-center italic opacity-40 font-serif">Consulting Archival Registry...</div>;
+  if (loading) return <div className="p-20 text-center italic opacity-40 font-serif">Loading license certificate...</div>;
+
+  if (accessState === 'unauthenticated') {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center px-6 py-20 text-center space-y-4 font-sans">
+        <h1 className="text-3xl font-display text-vintage-ink">Sign In Required</h1>
+        <p className="text-sm text-vintage-ink/70 max-w-md">
+          Please sign in with the account that purchased this order to view the license certificate.
+        </p>
+        <Link to="/user/auth" className="vintage-btn btn-reverse inline-flex items-center gap-2 px-6 py-2.5 text-xs uppercase tracking-wider">
+          Sign In
+        </Link>
+      </div>
+    );
+  }
+
+  if (accessState === 'denied' || data.length === 0) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center px-6 py-20 text-center space-y-4 font-sans">
+        <h1 className="text-3xl font-display text-vintage-ink">Access Denied</h1>
+        <p className="text-sm text-vintage-ink/70 max-w-md">
+          You do not have permission to view this license certificate, or order <span className="font-mono font-bold">{orderId}</span> was not found in your account.
+        </p>
+        <Link to={isAdmin ? "/backstage" : "/user/dashboard"} className="vintage-btn btn-reverse inline-flex items-center gap-2 px-6 py-2.5 text-xs uppercase tracking-wider">
+          <ArrowLeft size={14} /> {isAdmin ? "Back to Admin" : "Back to Dashboard"}
+        </Link>
+      </div>
+    );
+  }
 
   const LICENSE_DB: any = {
     trial: {

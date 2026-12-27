@@ -23,6 +23,7 @@ const InvoiceReceipt: React.FC = () => {
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [accessState, setAccessState] = useState<'ok' | 'unauthenticated' | 'denied'>('ok');
   const [isEditingBilling, setIsEditingBilling] = useState(false);
 
   const [buyerEmail, setBuyerEmail] = useState('');
@@ -41,17 +42,22 @@ const InvoiceReceipt: React.FC = () => {
   useEffect(() => {
     const fetchInvoice = async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (user?.email) setBuyerEmail(user.email);
-      if (user) {
-        const { data: adminData } = await supabase
-          .from('fontadmin')
-          .select('id')
-          .eq('id', user.id)
-          .maybeSingle();
-        setIsAdmin(!!adminData);
+      if (!user) {
+        setAccessState('unauthenticated');
+        setLoading(false);
+        return;
       }
+      if (user.email) setBuyerEmail(user.email);
 
-      const { data: rows, error } = await supabase
+      const { data: adminData } = await supabase
+        .from('fontadmin')
+        .select('id')
+        .eq('id', user.id)
+        .maybeSingle();
+      const userIsAdmin = !!adminData;
+      setIsAdmin(userIsAdmin);
+
+      let query = supabase
         .from('font_history')
         .select(`
           *,
@@ -60,7 +66,19 @@ const InvoiceReceipt: React.FC = () => {
         `)
         .eq('transaction_id', orderId);
 
+      if (!userIsAdmin) {
+        query = query.eq('user_id', user.id);
+      }
+
+      const { data: rows, error } = await query;
+
       if (!error && rows && rows.length > 0) {
+        const isAuthorized = userIsAdmin || rows.every((r: any) => r.user_id === user.id);
+        if (!isAuthorized) {
+          setAccessState('denied');
+          setLoading(false);
+          return;
+        }
         setData(rows);
         const buyer = rows[0].fontbuyer;
         if (buyer) {
@@ -68,6 +86,8 @@ const InvoiceReceipt: React.FC = () => {
           setBillingAddress(buyer.address || '');
           if (buyer.email) setBuyerEmail(buyer.email);
         }
+      } else {
+        setAccessState('denied');
       }
       setLoading(false);
     };
@@ -83,12 +103,29 @@ const InvoiceReceipt: React.FC = () => {
     );
   }
 
-  if (data.length === 0) {
+  if (accessState === 'unauthenticated') {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center px-6 py-20 text-center space-y-4">
-        <h1 className="text-3xl font-display text-vintage-ink">Invoice Not Found</h1>
+        <h1 className="text-3xl font-display text-vintage-ink">Sign In Required</h1>
         <p className="text-sm text-vintage-ink/70 max-w-md font-sans">
-          We could not find an invoice for order <span className="font-mono font-bold">{orderId}</span>. Please make sure you are signed in with the account that placed this order.
+          Please sign in with the account that purchased this order to view or download the invoice.
+        </p>
+        <Link
+          to="/user/auth"
+          className="vintage-btn btn-reverse inline-flex items-center gap-2 px-6 py-2.5 text-xs uppercase tracking-wider"
+        >
+          Sign In
+        </Link>
+      </div>
+    );
+  }
+
+  if (accessState === 'denied' || data.length === 0) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center px-6 py-20 text-center space-y-4">
+        <h1 className="text-3xl font-display text-vintage-ink">Access Denied</h1>
+        <p className="text-sm text-vintage-ink/70 max-w-md font-sans">
+          You do not have permission to view this invoice, or order <span className="font-mono font-bold">{orderId}</span> was not found in your account.
         </p>
         <Link
           to={isAdmin ? '/backstage' : '/user/dashboard'}
