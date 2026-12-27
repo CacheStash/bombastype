@@ -183,7 +183,10 @@ const FontDetail: React.FC = () => {
 
     // Dynamic Title
     const originalTitle = document.title;
-    document.title = `${font.name} Font Family — Official Commercial Typeface | Bombastype`;
+    const seoTagline = typeof font?.metadata?.seo_tagline === 'string' ? font.metadata.seo_tagline.trim() : '';
+    document.title = seoTagline
+      ? `${font.name} — ${seoTagline} | Bombastype`
+      : `${font.name} Font Family — Official Commercial Typeface | Bombastype`;
 
     // Inject Product JSON-LD
     const scriptId = 'font-product-jsonld';
@@ -205,7 +208,7 @@ const FontDetail: React.FC = () => {
       "@context": "https://schema.org",
       "@type": "Product",
       "name": `${font.name} Typeface`,
-      "description": font.description || `${font.name} digital font family designed by Amir Subqi Setiaji & Bangkit Tri Setiadi.`,
+      "description": font.description || (seoTagline ? `${font.name}: ${seoTagline}. Designed by Amir Subqi Setiaji & Bangkit Tri Setiadi.` : `${font.name} digital font family designed by Amir Subqi Setiaji & Bangkit Tri Setiadi.`),
       "image": absoluteImage,
       "brand": {
         "@type": "Brand",
@@ -287,9 +290,15 @@ const FontDetail: React.FC = () => {
           Typeface Archival Specimen
         </motion.p>
         
-        <motion.h1 className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-display mb-6 leading-tight capitalize">
+        <motion.h1 className="text-4xl sm:text-5xl md:text-7xl lg:text-8xl font-display mb-4 leading-tight capitalize">
           {font.name}
         </motion.h1>
+
+        {typeof font.metadata?.seo_tagline === 'string' && font.metadata.seo_tagline.trim() && (
+          <motion.p className="text-base md:text-lg lg:text-xl font-serif text-vintage-ink/75 mb-4 leading-snug max-w-2xl mx-auto">
+            {font.metadata.seo_tagline.trim()}
+          </motion.p>
+        )}
         
         <motion.p className="text-base md:text-lg lg:text-xl italic text-vintage-ink/60 leading-relaxed">
           Consisting of {styleCount} unique styles

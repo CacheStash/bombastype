@@ -110,6 +110,7 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
   ];
 
   const [description, setDescription] = useState(initialData?.description || '');
+  const [seoTagline, setSeoTagline] = useState<string>(initialData?.metadata?.seo_tagline || '');
   const [tags, setTags] = useState(initialData?.tags?.join(', ') || ''); 
   
   // 2. Matriks Harga EULA
@@ -421,6 +422,7 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
     if (initialData) {
       setFontName(initialData.name || '');
       setDescription(initialData.description || '');
+      setSeoTagline(initialData?.metadata?.seo_tagline || '');
       setPrice(initialData.price?.toString() || '');
       setLicensePrices(initialData.license_prices || licensePrices);
       setTags(initialData.tags?.join(', ') || '');
@@ -574,6 +576,7 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
         has_trial: mergedTrialFiles.length > 0 || Boolean(extractedTrialDriveZipId),
         metadata: {
           ...initialData?.metadata,
+          seo_tagline: seoTagline.trim() || null,
           is_draft: targetDraft,
           preview_version: previewCacheBust || Number(initialData?.metadata?.preview_version) || 0,
           trial_drive_zip_id: extractedTrialDriveZipId || null,
@@ -662,6 +665,23 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
           >
             {isSearchingDrive ? "Searching..." : "⚡ Sync Archive (Drive)"}
           </button>
+        </div>
+
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <label className="block font-bold text-[10px] uppercase tracking-[0.3em] text-vintage-accent">SEO Tagline / Subtitle (Optional)</label>
+            <span className="text-[10px] font-mono text-vintage-ink/50">
+              {seoTagline.length}/70 · URL stays /font/{previewSlug || 'font-name'}
+            </span>
+          </div>
+          <input
+            type="text"
+            maxLength={70}
+            value={seoTagline}
+            onChange={(e) => setSeoTagline(e.target.value)}
+            className="w-full border-b border-vintage-ink/20 py-3 bg-transparent outline-none font-serif text-lg focus:border-vintage-ink transition-colors placeholder:opacity-30"
+            placeholder="e.g. Victorian Layered Display Font for Labels & Posters"
+          />
         </div>
 
         <div className="space-y-4">
