@@ -39,6 +39,7 @@ const LicenseAssistant = lazy(() => import('./components/LicenseAssistant'));
 const UserAuth = lazy(() => import('./pages/user/UserAuth'));
 const UserDashboard = lazy(() => import('./pages/user/Dashboard'));
 const LicenseReceipt = lazy(() => import('./pages/user/LicenseReceipt'));
+const InvoiceReceipt = lazy(() => import('./pages/user/InvoiceReceipt'));
 
 // Lazy-Loaded Admin & Maintenance Components (Completely decoupled from public visitor bundle)
 const AdminDashboard = lazy(() => import('./components/admin/AdminLayout'));
@@ -319,6 +320,7 @@ const App: React.FC = () => {
                       } 
                     />
                     <Route path="/user/receipt/:orderId" element={<LicenseReceipt />} />
+                    <Route path="/user/invoice/:orderId" element={<InvoiceReceipt />} />
 
                     {/* Public Affiliate & Sale Landing Pages */}
                     <Route path="/affiliate" element={<AffiliateLanding />} />

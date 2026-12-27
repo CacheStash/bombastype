@@ -6,7 +6,7 @@
 import React, { useEffect, useState, useReducer } from 'react';
 import { supabase } from '../../lib/supabase';
 import { Link, useNavigate } from 'react-router-dom';
-import { Download, FileText, History, ShieldCheck, Clock, ShoppingBag, Loader2, Sparkles } from 'lucide-react';
+import { Download, FileText, History, ShieldCheck, Clock, ShoppingBag, Loader2, Sparkles, Receipt } from 'lucide-react';
 import { downloadMachineReducer, initialDownloadMachineState } from '../../lib/machines/downloadMachine';
 import { useCart } from '../../context/CartContext';
 import { getFontSlug } from '../../utils/fontCache';
@@ -194,6 +194,14 @@ const MyFontsHistory = () => {
                 >
                   <ShieldCheck size={16} />
                   VIEW LICENSE RECEIPT
+                </Link>
+
+                <Link 
+                  to={`/user/invoice/${item.transaction_id}`}
+                  className="vintage-btn w-full py-3.5 text-xs font-bold uppercase tracking-wider border-vintage-ink/40 flex items-center justify-center gap-3 hover:bg-vintage-paper transition-all"
+                >
+                  <Receipt size={16} />
+                  DOWNLOAD INVOICE
                 </Link>
 
                 {item.download_type === 'trial' && item.fonts?.name && !fullOwnedFontNames.has(String(item.fonts.name).toLowerCase()) && (
