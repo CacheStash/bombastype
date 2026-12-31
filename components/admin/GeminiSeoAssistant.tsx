@@ -433,6 +433,49 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
               </select>
             </label>
           </div>
+
+          <div className="pt-2 border-t border-vintage-ink/15 space-y-2">
+            <label className="block space-y-1">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-vintage-ink/60">
+                Optional Font Notes / Real Features (for this font)
+              </span>
+              <input
+                type="text"
+                value={extraNotes}
+                onChange={(e) => setExtraNotes(e.target.value)}
+                placeholder="e.g. Layered cuts, stylistic alternates, ornaments, multilingual..."
+                className="w-full border border-vintage-ink/20 bg-white/80 text-vintage-ink px-3 py-1.5 text-xs font-mono outline-none focus:border-vintage-ink"
+              />
+            </label>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-vintage-ink/60">
+                  Basic Default Prompt (saved in browser)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBasePrompt(DEFAULT_BASIC_PROMPT);
+                    try { localStorage.removeItem(STORAGE_PROMPT); } catch {}
+                  }}
+                  className="text-[10px] font-mono uppercase tracking-wider text-vintage-accent hover:underline cursor-pointer"
+                >
+                  Reset Default
+                </button>
+              </div>
+              <textarea
+                rows={5}
+                value={basePrompt}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setBasePrompt(val);
+                  try { localStorage.setItem(STORAGE_PROMPT, val); } catch {}
+                }}
+                className="w-full border border-vintage-ink/20 bg-white/80 text-vintage-ink px-3 py-2 text-[11px] font-mono leading-relaxed outline-none focus:border-vintage-ink resize-y"
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>
