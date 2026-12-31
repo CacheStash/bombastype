@@ -1074,7 +1074,9 @@ const [cursorPos, setCursorPos] = useState<number | null>(null);
           : `${featureStr}, ${globalActiveFeatureString}`;
       }
 
-      const isCurrentActiveLayer = fontIdx === (layers[0]?.fontIndex ?? activeStyleIndex);
+      const isCurrentActiveLayer = isLayered
+        ? fontIdx === (layers[0]?.fontIndex ?? activeStyleIndex)
+        : fontIdx === activeStyleIndex;
       const isSelected = selectionRange 
         ? (i >= Math.min(selectionRange.start, selectionRange.end) && i < Math.max(selectionRange.start, selectionRange.end))
         : (selectedCharIndex === i);
