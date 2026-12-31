@@ -16,6 +16,7 @@ import { ThumbnailMarquee } from '../components/ThumbnailMarquee';
 import { setCachedFonts, getFontSlug } from '../utils/fontCache';
 import HomePromoSection from '../components/HomePromoSection';
 import VintageProofSheet from '../components/VintageProofSheet';
+import RecentBlogSection from '../components/RecentBlogSection';
 
 // --- SUB-COMPONENTS: STYLING ELEMENTS ---
 const SlantedSpacer = () => (
@@ -580,6 +581,9 @@ export default function Home() {
           </div>
         </section>
       )}
+
+      {/* Recent Blog Posts */}
+      <RecentBlogSection />
     </div>
   );
 }
