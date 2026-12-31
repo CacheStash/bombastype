@@ -33,6 +33,8 @@ const Checkout = lazy(() => import('./pages/shop/Checkout'));
 const CanvasLanding = lazy(() => import('./pages/CanvasLanding'));
 const AffiliateLanding = lazy(() => import('./pages/AffiliateLanding'));
 const Sale = lazy(() => import('./pages/Sale'));
+const Blog = lazy(() => import('./pages/Blog'));
+const BlogDetail = lazy(() => import('./pages/BlogDetail'));
 const LicenseAssistant = lazy(() => import('./components/LicenseAssistant'));
 
 // Lazy-Loaded User Account Pages
@@ -290,8 +292,10 @@ const App: React.FC = () => {
                     <Route path="/policy" element={<Policy />} />
                     <Route path="/about" element={<Navigate to="/" replace />} />
                     <Route path="/contact" element={<Contact />} />
-                    <Route path="/insights" element={<Navigate to="/" replace />} />
-                    <Route path="/insight/:id" element={<Navigate to="/" replace />} />
+                    <Route path="/blog" element={<Blog />} />
+                    <Route path="/blog/:slug" element={<BlogDetail />} />
+                    <Route path="/insights" element={<Navigate to="/blog" replace />} />
+                    <Route path="/insight/:id" element={<Navigate to="/blog" replace />} />
                     <Route path="/cart" element={<CartPage />} />
                     <Route path="/checkout" element={<Checkout />} />
                     <Route path="/font/:id" element={<FontDetail />} />

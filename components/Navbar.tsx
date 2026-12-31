@@ -40,6 +40,7 @@ const Navbar = ({ onStateChange }: NavbarProps) => {
 
   const navLinks = [
     { name: "FONTS", href: "/fonts" },
+    { name: "BLOG", href: "/blog" },
     { name: "CANVAS", href: "/canvas", isNew: true },
     { name: "LICENSE", href: "/license" },
     { name: "CONTACT", href: "/contact" },

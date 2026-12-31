@@ -1,4 +1,5 @@
 import opentype from 'opentype.js';
+import { BLOG_SEO_META } from './data/blogSeoMeta.js';
 
 function subsetFontBuffer(fontBuffer, mode) {
   try {
@@ -2050,6 +2051,8 @@ export default {
 Allow: /
 Allow: /fonts
 Allow: /font/*
+Allow: /blog
+Allow: /blog/*
 Allow: /canvas
 Allow: /sale
 Allow: /license
@@ -2131,10 +2134,16 @@ Sitemap: ${url.origin}/sitemap.xml
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>${url.origin}/insights</loc>
+    <loc>${url.origin}/blog</loc>
     <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.85</priority>
   </url>
+${BLOG_SEO_META.map(p => `  <url>
+    <loc>${url.origin}/blog/${p.slug}</loc>
+    <lastmod>${p.updatedAt}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>`).join('\n')}
   <url>
     <loc>${url.origin}/about</loc>
     <changefreq>monthly</changefreq>
@@ -7389,8 +7398,70 @@ ${fontUrls}
           }
         }
 
+        // Edge Dynamic Meta Injection for /blog/:slug (Instant SEO & AI Overview Crawlability)
+        if (url.pathname.startsWith('/blog/')) {
+          const blogSlug = url.pathname.slice(6).split('/')[0].trim().toLowerCase();
+          const blogPost = BLOG_SEO_META.find(p => p.slug === blogSlug);
+          if (blogPost) {
+            let html = await response.text();
+            const postUrl = `${url.origin}/blog/${blogPost.slug}`;
+            const esc = (s) => String(s || '').replace(/"/g, '&quot;');
+            html = html.replace(/<title>.*?<\/title>/i, `<title>${esc(blogPost.title)}</title>`);
+            html = html.replace(/<meta name="description" content=".*?" \/>/i, `<meta name="description" content="${esc(blogPost.description)}" />`);
+            html = html.replace(/<link rel="canonical" href=".*?" \/>/i, `<link rel="canonical" href="${postUrl}" />`);
+            html = html.replace(/<meta property="og:[^"]+" content=".*?" \/>\s*/gi, '');
+            html = html.replace(/<meta name="twitter:[^"]+" content=".*?" \/>\s*/gi, '');
+            const blogSchema = JSON.stringify({
+              "@context": "https://schema.org",
+              "@graph": [
+                {
+                  "@type": "BlogPosting",
+                  "headline": blogPost.headline,
+                  "description": blogPost.description,
+                  "image": `${url.origin}/blog-covers/${blogPost.slug}.jpg`,
+                  "datePublished": blogPost.publishedAt,
+                  "dateModified": blogPost.updatedAt,
+                  "author": { "@type": "Organization", "name": "Bombastype Foundry", "url": url.origin },
+                  "publisher": { "@type": "Organization", "name": "Bombastype Foundry", "url": url.origin },
+                  "mainEntityOfPage": postUrl
+                },
+                {
+                  "@type": "BreadcrumbList",
+                  "itemListElement": [
+                    { "@type": "ListItem", "position": 1, "name": "Home", "item": `${url.origin}/` },
+                    { "@type": "ListItem", "position": 2, "name": "Blog", "item": `${url.origin}/blog` },
+                    { "@type": "ListItem", "position": 3, "name": blogPost.headline, "item": postUrl }
+                  ]
+                }
+              ]
+            });
+            html = html.replace('</head>', `
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Bombastype Foundry" />
+    <meta property="og:title" content="${esc(blogPost.title)}" />
+    <meta property="og:description" content="${esc(blogPost.description)}" />
+    <meta property="og:url" content="${postUrl}" />
+    <meta property="og:image" content="${url.origin}/blog-covers/${blogPost.slug}.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${esc(blogPost.title)}" />
+    <meta name="twitter:description" content="${esc(blogPost.description)}" />
+    <meta name="twitter:image" content="${url.origin}/blog-covers/${blogPost.slug}.jpg" />
+    <script type="application/ld+json" id="edge-blog-jsonld">${blogSchema}</script>
+  </head>`);
+            const injectedHeaders = new Headers(response.headers);
+            injectedHeaders.set('Content-Type', 'text/html; charset=utf-8');
+            injectedHeaders.set('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
+            injectedHeaders.set('X-Edge-Prerender-SEO', 'Injected-Blog');
+            return new Response(html, { status: 200, headers: injectedHeaders });
+          }
+        }
+
         // Layer 2: Edge CDN Cache Shield + Self-Referencing Canonical & Unique Meta Tags for Public Non-Font Routes
         const publicMetaMap = {
+          '/blog': {
+            title: 'Blog — Vintage Typography Guides & Tutorials | Bombastype',
+            desc: 'Victorian layered font guides, sign-painting stacking tutorials, retro athletic scripts, and heritage packaging tips built around Bombastype typefaces.'
+          },
           '/fonts': {
             title: 'Font Catalog — Vintage, Victorian & Layered Display Fonts | Bombastype',
             desc: 'Explore the Bombastype font catalog. High-character vintage serif, Victorian layered, and script typefaces by Amir Subqi Setiaji & Bangkit Tri Setiadi.'

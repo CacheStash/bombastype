@@ -24,6 +24,7 @@ export default function Footer() {
 
   const footerLinks = [
     { name: "FONTS", href: "/fonts" },
+    { name: "BLOG", href: "/blog" },
     { name: "LICENSE", href: "/license" },
     { name: "AFFILIATE", href: "/affiliate" },
     { name: "CONTACT", href: "/contact" },
