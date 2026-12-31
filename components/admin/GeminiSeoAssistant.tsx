@@ -12,7 +12,7 @@ interface GeminiSeoAssistantProps {
 
 const STORAGE_KEY = 'bombastype_gemini_api_key';
 const STORAGE_MODEL = 'bombastype_gemini_model';
-const STORAGE_PROMPT = 'bombastype_gemini_default_prompt_v2';
+const STORAGE_PROMPT = 'bombastype_gemini_default_prompt_v3';
 const DEFAULT_MODELS = [
   'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
@@ -20,14 +20,20 @@ const DEFAULT_MODELS = [
 ];
 
 const DEFAULT_BASIC_PROMPT = [
-  'You are a senior type foundry copywriter writing factual, non-generic product copy.',
-  'Analyze BOTH the metadata below and the attached preview image carefully.',
-  'Start the description directly with the exact Font Name (for example: "Sacred Bridge is a ...").',
-  'State only real facts visible in the preview image, style file names, or notes (e.g. exact classification like sans/serif/script/blackletter, weight range, variable axes, layered cuts, texture, alternates, swashes, or ornaments).',
-  'Never misclassify a font (e.g. never call a sans a serif, never invent features that are not shown).',
-  'Write 2 to 3 crisp, concrete sentences (~240 to 360 characters) covering: (1) letterform anatomy & visual mood, (2) actual styles/technical features, (3) specific practical uses (labels, packaging, signage, posters, branding, etc.).',
-  'BANNED AI CLICHÉS (never use): "elevate", "excels", "merges", "retro flair", "modern elegance", "packed with", "high-impact", "unleash", "timeless", "effortlessly", "delve", "tapestry", "game-changer", "perfect for", "ideal for".',
-  'Never mention third-party marketplaces, software brands, or competitors.',
+  'You are a senior type foundry copywriter writing a structured, factual "About the family" description.',
+  'Analyze BOTH the metadata below and the attached preview image carefully. Never invent features that are not visible or listed in Style / File Names or Notes.',
+  'Follow this exact 5-part editorial structure using plain text with real line breaks (no HTML, no markdown # headings):',
+  '',
+  '1. Intro paragraph: Start directly with "{FontName} is a ..." describing the exact classification (serif/script/blackletter/display/etc.), visual character, inspiration, and surface feel.',
+  '2. Family & styles paragraph: State the exact count and list the actual style/cut names (e.g. Regular, Bold, Outline, Shadow, Inline, Engraved, Variable) and explain briefly how they work standalone, paired, or stacked.',
+  '3. Features & glyph paragraph: Mention only verified/visible OpenType features (stylistic alternates, ligatures, swashes, variable axes, ornaments) plus standard coverage when supported (uppercase, lowercase, numerals, punctuation, kerning, multilingual support).',
+  '4. Bullet section: Write the heading "Where {FontName} shines:" followed by exactly 5 crisp bullet lines starting with "• " describing specific real-world applications (e.g. labels, packaging, signage, posters, branding, merch).',
+  '5. Closing line: End with 1 short, concrete sentence summarizing the typeface character with "{FontName}".',
+  '',
+  'Rules:',
+  '- Never misclassify a font (never call a sans a serif).',
+  '- BANNED AI CLICHÉS: "elevate", "excels", "merges", "retro flair", "modern elegance", "packed with", "high-impact", "unleash", "timeless", "effortlessly", "delve", "tapestry", "game-changer", "perfect for", "ideal for".',
+  '- Never mention third-party marketplaces, software brands, or competitors.',
 ].join('\n');
 
 function cleanStyleFileName(raw: string): string {
@@ -248,7 +254,7 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
         '=== OUTPUT FORMAT ===',
         'Return strict JSON: {"seo_tagline": "...", "description": "...", "tags": ["...", "..."]}',
         '- seo_tagline: 40 to 65 characters MAX, natural English, describing classification + primary use (e.g. "Victorian Layered Display Font for Labels & Posters"). Do NOT repeat the font name in seo_tagline. No quotes or emojis.',
-        `- description: must begin with "${fontName.trim()} is ..." (2 to 3 concrete, non-cliché sentences, ~240 to 360 characters).`,
+        `- description: exact 5-part structured foundry copy starting with "${fontName.trim()} is ..." with "\\n\\n" between paragraphs, a "Where ${fontName.trim()} shines:" line, 5 "• " bullet lines separated by "\\n", and 1 short closing sentence.`,
         '- tags: array of 7 to 10 short English SEO tags (1-2 words each, Title Case). No hashtags, no font name.',
       ]
         .filter(Boolean)

@@ -486,7 +486,7 @@ const FontDetail: React.FC = () => {
                 <h4 className="text-[9px] font-black uppercase tracking-[0.3em] text-vintage-accent mb-2">
                   Background & Characteristics
                 </h4>
-                <p className="text-xs xl:text-sm text-vintage-ink/80 leading-relaxed font-serif italic mb-4">
+                <p className="text-xs xl:text-sm text-vintage-ink/80 leading-relaxed font-serif mb-4 whitespace-pre-line">
                   {font.description}
                 </p>
               </div>
