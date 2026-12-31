@@ -5,17 +5,39 @@ interface GeminiSeoAssistantProps {
   fontName: string;
   tags: string;
   styleCount: number;
+  styleNames?: string[];
   previewSource: File | string | null;
   onApply: (result: { tagline?: string; description?: string; tags?: string }) => void;
 }
 
 const STORAGE_KEY = 'bombastype_gemini_api_key';
 const STORAGE_MODEL = 'bombastype_gemini_model';
+const STORAGE_PROMPT = 'bombastype_gemini_default_prompt_v2';
 const DEFAULT_MODELS = [
   'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
   'gemini-2.0-flash',
 ];
+
+const DEFAULT_BASIC_PROMPT = [
+  'You are a senior type foundry copywriter writing factual, non-generic product copy.',
+  'Analyze BOTH the metadata below and the attached preview image carefully.',
+  'Start the description directly with the exact Font Name (for example: "Sacred Bridge is a ...").',
+  'State only real facts visible in the preview image, style file names, or notes (e.g. exact classification like sans/serif/script/blackletter, weight range, variable axes, layered cuts, texture, alternates, swashes, or ornaments).',
+  'Never misclassify a font (e.g. never call a sans a serif, never invent features that are not shown).',
+  'Write 2 to 3 crisp, concrete sentences (~240 to 360 characters) covering: (1) letterform anatomy & visual mood, (2) actual styles/technical features, (3) specific practical uses (labels, packaging, signage, posters, branding, etc.).',
+  'BANNED AI CLICHÉS (never use): "elevate", "excels", "merges", "retro flair", "modern elegance", "packed with", "high-impact", "unleash", "timeless", "effortlessly", "delve", "tapestry", "game-changer", "perfect for", "ideal for".',
+  'Never mention third-party marketplaces, software brands, or competitors.',
+].join('\n');
+
+function cleanStyleFileName(raw: string): string {
+  return raw
+    .replace(/^ingest-[0-9a-f-]+-/i, '')
+    .replace(/^\d{10,}-/, '')
+    .replace(/\.(otf|ttf|woff2?)$/i, '')
+    .replace(/_/g, ' ')
+    .trim();
+}
 
 type ConnStatus = 'idle' | 'testing' | 'connected' | 'error';
 
@@ -39,7 +61,7 @@ async function sourceToBase64Jpeg(source: File | string | null): Promise<{ data:
       el.src = imgUrl;
     });
 
-    const maxDim = 768;
+    const maxDim = 1024;
     const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
     const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
     const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
@@ -55,7 +77,7 @@ async function sourceToBase64Jpeg(source: File | string | null): Promise<{ data:
 
     if (revoke) URL.revokeObjectURL(imgUrl);
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
     const commaIdx = dataUrl.indexOf(',');
     if (commaIdx === -1) return null;
     return { data: dataUrl.slice(commaIdx + 1), mimeType: 'image/jpeg' };
@@ -68,6 +90,7 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
   fontName,
   tags,
   styleCount,
+  styleNames = [],
   previewSource,
   onApply,
 }) => {
@@ -80,6 +103,14 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
   const [statusMsg, setStatusMsg] = useState('Not connected');
   const [generating, setGenerating] = useState(false);
   const [genMsg, setGenMsg] = useState<string | null>(null);
+  const [extraNotes, setExtraNotes] = useState('');
+  const [basePrompt, setBasePrompt] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_PROMPT) || DEFAULT_BASIC_PROMPT;
+    } catch {
+      return DEFAULT_BASIC_PROMPT;
+    }
+  });
 
   const runConnectionTest = async (keyToTest: string, savedModel?: string) => {
     const trimmed = keyToTest.trim();
@@ -200,20 +231,25 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
     setGenMsg('Analyzing font details...');
     try {
       const imgPart = await sourceToBase64Jpeg(previewSource);
+      const cleanedStyles = Array.from(
+        new Set(styleNames.map(cleanStyleFileName).filter(Boolean))
+      ).slice(0, 24);
       const prompt = [
-        'You are a senior type foundry copywriter and SEO specialist.',
-        'Generate a concise SEO tagline and a crisp product description for this commercial vintage/display typeface.',
-        `Font Name: ${fontName.trim()}`,
-        `Style Count: ${Math.max(1, styleCount)}`,
-        tags.trim() ? `Tags: ${tags.trim()}` : '',
-        imgPart ? 'Inspect the attached preview image to match the exact visual style and mood.' : '',
+        basePrompt.trim() || DEFAULT_BASIC_PROMPT,
         '',
-        'Rules:',
-        '- Return strict JSON: {"seo_tagline": "...", "description": "...", "tags": ["...", "..."]}',
-        '- seo_tagline: 40 to 65 characters MAX, natural English, format like "Victorian Layered Display Font for Labels & Posters". Do NOT repeat the font name in seo_tagline. No quotes or emojis.',
-        '- description: 2 crisp sentences (about 200 to 290 characters) describing the letterform craft, heritage mood, and ideal commercial uses.',
-        '- tags: array of 7 to 10 short English SEO tags (1-2 words each, Title Case, e.g. ["Vintage", "Victorian", "Layered", "Display", "Label Design", "Poster"]). No hashtags, no font name.',
-        '- Never mention third-party marketplaces, software brands, or competitors.',
+        '=== FONT METADATA ===',
+        `Font Name: ${fontName.trim()}`,
+        `Style File Count: ${Math.max(1, styleCount)}`,
+        cleanedStyles.length > 0 ? `Style / File Names: ${cleanedStyles.join(', ')}` : '',
+        tags.trim() ? `Existing Tags: ${tags.trim()}` : '',
+        extraNotes.trim() ? `Designer Notes / Real Features: ${extraNotes.trim()}` : '',
+        imgPart ? 'Preview Image: ATTACHED — read visible headline text, style badges, alternates, and letterform construction closely.' : 'Preview Image: Not available.',
+        '',
+        '=== OUTPUT FORMAT ===',
+        'Return strict JSON: {"seo_tagline": "...", "description": "...", "tags": ["...", "..."]}',
+        '- seo_tagline: 40 to 65 characters MAX, natural English, describing classification + primary use (e.g. "Victorian Layered Display Font for Labels & Posters"). Do NOT repeat the font name in seo_tagline. No quotes or emojis.',
+        `- description: must begin with "${fontName.trim()} is ..." (2 to 3 concrete, non-cliché sentences, ~240 to 360 characters).`,
+        '- tags: array of 7 to 10 short English SEO tags (1-2 words each, Title Case). No hashtags, no font name.',
       ]
         .filter(Boolean)
         .join('\n');

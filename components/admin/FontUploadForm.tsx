@@ -687,6 +687,7 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
             fontName={fontName}
             tags={tags}
             styleCount={existingFontFiles.length + fontFiles.length}
+            styleNames={[...existingFontFiles, ...fontFiles.map((f: File) => f.name)]}
             previewSource={previewImages[0] || existingPreviewImages[0] || null}
             onApply={({ tagline, description: nextDesc, tags: nextTags }) => {
               if (tagline) setSeoTagline(tagline);
