@@ -608,26 +608,29 @@ const FontUploadForm = ({ initialData, onSuccess }: { initialData?: any, onSucce
         }
       };
 
+      let savedFont: any = null;
       if (initialData?.id) {
         const { data: updatedRows, error: dbError } = await supabase
           .from('fonts')
           .update(payload)
           .eq('id', initialData.id)
-          .select('id');
+          .select('*');
         if (dbError) throw dbError;
         if (!updatedRows || updatedRows.length === 0) {
           throw new Error("Font tidak terupdate di Supabase (0 baris terpengaruh — cek sesi atau izin admin).");
         }
+        savedFont = updatedRows[0];
         dispatchUpload({ type: 'SAVE_SUCCESS' });
         alert(targetDraft ? "Font saved as Draft (admin preview only)." : "Font berhasil diupdate!");
       } else {
-        const { error: dbError } = await supabase.from('fonts').insert([payload]);
+        const { data: insertedRows, error: dbError } = await supabase.from('fonts').insert([payload]).select('*');
         if (dbError) throw dbError;
+        savedFont = insertedRows?.[0] || null;
         dispatchUpload({ type: 'SAVE_SUCCESS' });
         alert(targetDraft ? "Font saved as Draft (hidden from public)." : "Gokil! Font berhasil dipublikasikan.");
       }
       
-      onSuccess?.();
+      onSuccess?.(savedFont);
     } catch (err: any) {
       dispatchUpload({ type: 'SAVE_ERROR', error: err.message });
       alert("Error: " + err.message);
