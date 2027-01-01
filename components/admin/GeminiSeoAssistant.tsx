@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Sparkles, Eye, EyeOff, ChevronDown, ChevronUp, Trash2, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { inspectFontBinaries } from '../../utils/fontBinaryInspector';
 
 interface GeminiSeoAssistantProps {
   fontName: string;
   tags: string;
   styleCount: number;
   styleNames?: string[];
+  localFontFiles?: File[];
+  existingFontFiles?: string[];
   previewSource: File | string | null;
   onApply: (result: { tagline?: string; description?: string; tags?: string }) => void;
 }
@@ -97,6 +100,8 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
   tags,
   styleCount,
   styleNames = [],
+  localFontFiles = [],
+  existingFontFiles = [],
   previewSource,
   onApply,
 }) => {
@@ -234,9 +239,12 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
     }
 
     setGenerating(true);
-    setGenMsg('Analyzing font details...');
+    setGenMsg('Inspecting .otf/.ttf binaries & preview image...');
     try {
-      const imgPart = await sourceToBase64Jpeg(previewSource);
+      const [imgPart, binarySpecs] = await Promise.all([
+        sourceToBase64Jpeg(previewSource),
+        inspectFontBinaries(localFontFiles, existingFontFiles),
+      ]);
       const cleanedStyles = Array.from(
         new Set(styleNames.map(cleanStyleFileName).filter(Boolean))
       ).slice(0, 24);
@@ -250,6 +258,7 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
         tags.trim() ? `Existing Tags: ${tags.trim()}` : '',
         extraNotes.trim() ? `Designer Notes / Real Features: ${extraNotes.trim()}` : '',
         imgPart ? 'Preview Image: ATTACHED — read visible headline text, style badges, alternates, and letterform construction closely.' : 'Preview Image: Not available.',
+        binarySpecs ? `\n${binarySpecs.promptBlock}` : '',
         '',
         '=== OUTPUT FORMAT ===',
         'Return strict JSON: {"seo_tagline": "...", "description": "...", "tags": ["...", "..."]}',
@@ -310,7 +319,11 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
         tags: tagsStr || undefined,
       });
       setStatus('connected');
-      setGenMsg(imgPart ? 'Generated tagline, tags & description from preview image.' : 'Generated tagline, tags & description from metadata.');
+      const partsSummary = [
+        binarySpecs ? `binary (${binarySpecs.shortLabel})` : '',
+        imgPart ? 'preview image' : '',
+      ].filter(Boolean).join(' + ') || 'metadata';
+      setGenMsg(`Generated from ${partsSummary}.`);
     } catch (err: any) {
       setGenMsg(`Error: ${err?.message || 'Generation failed'}`);
     } finally {
