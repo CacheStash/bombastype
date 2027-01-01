@@ -70,7 +70,7 @@ async function sourceToBase64Jpeg(source: File | string | null): Promise<{ data:
       el.src = imgUrl;
     });
 
-    const maxDim = 1024;
+    const maxDim = 768;
     const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
     const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
     const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
@@ -86,7 +86,7 @@ async function sourceToBase64Jpeg(source: File | string | null): Promise<{ data:
 
     if (revoke) URL.revokeObjectURL(imgUrl);
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
     const commaIdx = dataUrl.indexOf(',');
     if (commaIdx === -1) return null;
     return { data: dataUrl.slice(commaIdx + 1), mimeType: 'image/jpeg' };
@@ -274,22 +274,34 @@ export const GeminiSeoAssistant: React.FC<GeminiSeoAssistantProps> = ({
         parts.push({ inline_data: { mime_type: imgPart.mimeType, data: imgPart.data } });
       }
 
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(trimmed)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts }],
-            generationConfig: {
-              temperature: 0.45,
-              responseMimeType: 'application/json',
-            },
-          }),
+      const callGemini = async (includeThinkingZero: boolean) => {
+        const generationConfig: Record<string, any> = {
+          temperature: 0.4,
+          maxOutputTokens: 900,
+          responseMimeType: 'application/json',
+        };
+        if (includeThinkingZero) {
+          generationConfig.thinkingConfig = { thinkingBudget: 0 };
         }
-      );
+        const r = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(trimmed)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig,
+            }),
+          }
+        );
+        const data = await r.json().catch(() => null);
+        return { r, data };
+      };
 
-      const json = await resp.json().catch(() => null);
+      let { r: resp, data: json } = await callGemini(true);
+      if (!resp.ok && resp.status === 400 && /thinking/i.test(String(json?.error?.message || ''))) {
+        ({ r: resp, data: json } = await callGemini(false));
+      }
       if (!resp.ok) {
         const msg = json?.error?.message || `HTTP ${resp.status}`;
         setStatus('error');

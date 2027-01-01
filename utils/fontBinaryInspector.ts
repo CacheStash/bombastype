@@ -172,7 +172,7 @@ function inspectSingleParsedFont(font: any, fallbackLabel: string) {
 export async function inspectFontBinaries(
   localFiles: File[] = [],
   existingFiles: string[] = [],
-  maxFiles = 16
+  maxFiles = 6
 ): Promise<FontBinarySummary | null> {
   const candidates: Array<{ label: string; load: () => Promise<ArrayBuffer> }> = [];
 
